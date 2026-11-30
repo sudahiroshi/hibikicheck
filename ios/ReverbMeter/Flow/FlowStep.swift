@@ -60,16 +60,4 @@ enum FlowStep: Int, CaseIterable, Codable, Sendable {
   /// 前の画面。最初なら `nil`。
   var previous: FlowStep? { FlowStep(rawValue: rawValue - 1) }
 
-  /// 段階 3 で作り込んだ画面か。false の画面はプレースホルダを出す。
-  var isImplemented: Bool { rawValue <= FlowStep.roomChecklist.rawValue }
-
-  /// この画面を作る段階（プレースホルダの表示に使う）。
-  var plannedStage: String {
-    switch self {
-    case .positions: "段階 4"
-    case .setup, .measurement, .postCheck, .results: "段階 5"
-    case .upload: "段階 5・8"
-    default: "段階 3"
-    }
-  }
 }

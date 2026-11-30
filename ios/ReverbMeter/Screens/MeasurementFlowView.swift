@@ -7,6 +7,8 @@ struct MeasurementFlowView: View {
   @State var model: MeasurementFlowModel
   /// 最後まで進んだとき、または中断したときに呼ぶ。
   let onExit: () -> Void
+  /// 「続けて別の部屋を測定する」を選んだときに呼ぶ（spec 6.13）。
+  let onMeasureAnotherRoom: () -> Void
 
   var body: some View {
     VStack(spacing: 0) {
@@ -69,8 +71,34 @@ struct MeasurementFlowView: View {
       } else {
         ProgressView()
       }
-    default:
-      PlaceholderScreen(step: model.step)
+    case .setup:
+      if let runner = model.measurementRunner {
+        SetupScreen(
+          runner: runner, mountingParameters: model.parameters.mounting,
+          guidance: model.guidance(for:))
+      } else {
+        ProgressView()
+      }
+    case .measurement:
+      if let runner = model.measurementRunner {
+        MeasurementScreen(
+          runner: runner, mountingParameters: model.parameters.mounting,
+          guidance: model.guidance(for:), resultDisclaimer: model.texts.resultDisclaimer)
+      } else {
+        ProgressView()
+      }
+    case .postCheck:
+      PostCheckScreen(model: model)
+    case .results:
+      // 結果は測定を終えた時点でセッションに書き込まれる（spec 6.12）。
+      // 途中再開した場合も保存済みの値をそのまま出せる。
+      ResultsScreen(
+        summary: model.session.summary ?? SummaryRecord(),
+        disclaimer: model.texts.resultDisclaimer,
+        adoptedTakeCount: model.session.takes.filter(\.adopted).count)
+    case .upload:
+      UploadScreen(
+        model: model, onMeasureAnotherRoom: onMeasureAnotherRoom, onFinish: onExit)
     }
   }
 
@@ -84,25 +112,13 @@ struct MeasurementFlowView: View {
           .buttonStyle(.bordered)
           .disabled(!model.canGoBack)
         Spacer()
-        Button("次へ") { Task { await model.proceed() } }
-          .buttonStyle(.borderedProminent)
-          .disabled(!model.canProceed)
+        if model.step != .upload {
+          Button("次へ") { Task { await model.proceed() } }
+            .buttonStyle(.borderedProminent)
+            .disabled(!model.canProceed)
+        }
       }
     }
     .padding()
-  }
-}
-
-/// まだ作っていない画面（段階 4・5 で置き換える）。
-struct PlaceholderScreen: View {
-  /// 対象の画面。
-  let step: FlowStep
-
-  var body: some View {
-    ContentUnavailableView {
-      Label(step.title, systemImage: "hammer")
-    } description: {
-      Text("この画面は\(step.plannedStage)で作ります。")
-    }
   }
 }

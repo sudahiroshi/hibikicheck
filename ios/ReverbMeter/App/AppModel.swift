@@ -62,6 +62,22 @@ final class AppModel {
     flow = makeFlow(session: session, step: .overview)
   }
 
+  /// 続けて別の部屋を測定する（spec 6.13）。
+  ///
+  /// 施設の情報と参加コードを引き継ぎ、部屋の情報の画面から始める。
+  func startAnotherRoom(from previous: Session) {
+    guard let config else { return }
+    var session = Session(
+      appVersion: BuildEnvironment.appVersion,
+      configVersion: config.configVersion,
+      signal: config.params.measurement.signal,
+      participationCode: previous.participationCode,
+      practice: previous.practice)
+    session.facility = previous.facility
+    session.conditions.defaultMounting = previous.conditions.defaultMounting
+    flow = makeFlow(session: session, step: .room)
+  }
+
   /// 未完了のセッションの続きから始める（spec 8.2）。
   func resume() {
     guard let unfinished else { return }

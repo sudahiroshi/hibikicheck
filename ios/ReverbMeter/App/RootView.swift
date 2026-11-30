@@ -16,6 +16,8 @@ struct RootView: View {
       if let flow = model.flow {
         MeasurementFlowView(model: flow) {
           Task { await model.exitFlow() }
+        } onMeasureAnotherRoom: {
+          model.startAnotherRoom(from: flow.session)
         }
       } else {
         startScreen

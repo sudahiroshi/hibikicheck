@@ -23,6 +23,8 @@ struct ConfigParameters: Equatable, Sendable {
   var participationCode: ParticipationCodeRules
   /// 測定位置の提示（spec 4.4）。
   var positioning: PositioningParameters
+  /// 設置方法の案内（spec 4.5）。
+  var mounting: MountingParameters
   /// 送信完了後に端末から音声を消すまでの日数（spec 8.1。todo.md 段階 8）。
   var audioRetentionDays: Int
 
@@ -35,6 +37,7 @@ struct ConfigParameters: Equatable, Sendable {
     roomInput: RoomInputLimits = RoomInputLimits(),
     participationCode: ParticipationCodeRules = ParticipationCodeRules(),
     positioning: PositioningParameters = PositioningParameters(),
+    mounting: MountingParameters = MountingParameters(),
     audioRetentionDays: Int = 7
   ) {
     self.measurement = measurement
@@ -45,6 +48,7 @@ struct ConfigParameters: Equatable, Sendable {
     self.roomInput = roomInput
     self.participationCode = participationCode
     self.positioning = positioning
+    self.mounting = mounting
     self.audioRetentionDays = audioRetentionDays
   }
 }
@@ -58,6 +62,7 @@ extension ConfigParameters: Codable {
     case roomInput = "room_input"
     case participationCode = "participation_code"
     case positioning
+    case mounting
     case audioRetentionDays = "audio_retention_days"
   }
 
@@ -81,6 +86,8 @@ extension ConfigParameters: Codable {
         ParticipationCodeRules.self, forKey: .participationCode) ?? fallback.participationCode,
       positioning: try container.decodeIfPresent(PositioningParameters.self, forKey: .positioning)
         ?? fallback.positioning,
+      mounting: try container.decodeIfPresent(MountingParameters.self, forKey: .mounting)
+        ?? fallback.mounting,
       audioRetentionDays: try container.decodeIfPresent(Int.self, forKey: .audioRetentionDays)
         ?? fallback.audioRetentionDays
     )
@@ -96,6 +103,7 @@ extension ConfigParameters: Codable {
     try container.encode(roomInput, forKey: .roomInput)
     try container.encode(participationCode, forKey: .participationCode)
     try container.encode(positioning, forKey: .positioning)
+    try container.encode(mounting, forKey: .mounting)
     try container.encode(audioRetentionDays, forKey: .audioRetentionDays)
   }
 }
@@ -108,15 +116,21 @@ struct VolumeTestParameters: Equatable, Sendable {
   var attenuationStepDb: Double
   /// これ未満のピークなら、スピーカーがふさがれていないか案内する [dBFS]。
   var lowPeakDbfs: Double
+  /// 音割れが収まらない場合に打ち切るまでの回数。
+  ///
+  /// spec 4.8 は回数を定めていないため、繰り返しが止まらないよう上限を設ける。
+  var maximumAttempts: Int
 
   init(
     clippingPeakDbfs: Double = -1.0,
     attenuationStepDb: Double = 6.0,
-    lowPeakDbfs: Double = -40.0
+    lowPeakDbfs: Double = -40.0,
+    maximumAttempts: Int = 3
   ) {
     self.clippingPeakDbfs = clippingPeakDbfs
     self.attenuationStepDb = attenuationStepDb
     self.lowPeakDbfs = lowPeakDbfs
+    self.maximumAttempts = maximumAttempts
   }
 }
 
@@ -125,6 +139,7 @@ extension VolumeTestParameters: Codable {
     case clippingPeakDbfs = "clipping_peak_dbfs"
     case attenuationStepDb = "attenuation_step_db"
     case lowPeakDbfs = "low_peak_dbfs"
+    case maximumAttempts = "max_attempts"
   }
 
   init(from decoder: any Decoder) throws {
@@ -136,7 +151,9 @@ extension VolumeTestParameters: Codable {
       attenuationStepDb: try container.decodeIfPresent(Double.self, forKey: .attenuationStepDb)
         ?? fallback.attenuationStepDb,
       lowPeakDbfs: try container.decodeIfPresent(Double.self, forKey: .lowPeakDbfs)
-        ?? fallback.lowPeakDbfs
+        ?? fallback.lowPeakDbfs,
+      maximumAttempts: try container.decodeIfPresent(Int.self, forKey: .maximumAttempts)
+        ?? fallback.maximumAttempts
     )
   }
 }

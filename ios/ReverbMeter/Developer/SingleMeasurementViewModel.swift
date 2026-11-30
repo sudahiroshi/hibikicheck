@@ -121,7 +121,7 @@
       } catch is CancellationError {
         state = .failed(message: "測定を中止しました。")
       } catch let error as AudioIOError {
-        state = .failed(message: Self.message(for: error))
+        state = .failed(message: SingleMeasurementMessages.message(for: error))
       } catch {
         state = .failed(message: "測定できませんでした。(\(error))")
       }
@@ -176,18 +176,6 @@
       formatter.locale = Locale(identifier: "en_US_POSIX")
       formatter.dateFormat = "yyyyMMdd-HHmmss"
       return "verification-\(formatter.string(from: startedAt))"
-    }
-
-    /// エラーを利用者向けの文面にする（spec 16.1：変換は表示層で行う）。
-    static func message(for error: AudioIOError) -> String {
-      switch error {
-      case .microphonePermissionDenied:
-        "マイクの使用が許可されていません。設定アプリで許可してください。"
-      case .formatUnavailable(let description):
-        "この端末では測定できません。(\(description))"
-      case .interrupted:
-        "測定が中断されました。もう一度お試しください。"
-      }
     }
   }
 

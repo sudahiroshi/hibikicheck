@@ -27,6 +27,8 @@ final class MeasurementFlowModel {
   private(set) var isFinished = false
   /// 測定位置の確認（spec 4.4）。部屋と測定モードが決まってから作る。
   private(set) var positionPlanner: PositionPlanner?
+  /// 測定の進行（spec 4.6〜4.8）。位置が決まってから作る。
+  private(set) var measurementRunner: MeasurementRunner?
 
   /// 画面に出す文面。
   let texts: TextCatalog
@@ -36,6 +38,9 @@ final class MeasurementFlowModel {
   private let store: any SessionStore
   private let historyStore: any InputHistoryStoring
   private let deviceInfoProvider: any DeviceInfoProviding
+  private let audioIOFactory: @Sendable () -> any AudioIO
+  private let idleTimer: any IdleTimerControlling
+  private let analysisOptions: TakeAnalysisOptions
 
   /// 依存をすべて指定して作る。
   init(
@@ -45,6 +50,10 @@ final class MeasurementFlowModel {
     store: any SessionStore,
     historyStore: any InputHistoryStoring,
     deviceInfoProvider: any DeviceInfoProviding,
+    audioIOFactory: @escaping @Sendable () -> any AudioIO = { DeviceAudioIO() },
+    idleTimer: any IdleTimerControlling = SystemIdleTimer(),
+    analysisOptions: TakeAnalysisOptions = TakeAnalysisOptions(
+      retainsVerificationData: BuildEnvironment.isDevToolsEnabled),
     step: FlowStep = .overview
   ) {
     self.session = session
@@ -53,6 +62,9 @@ final class MeasurementFlowModel {
     self.store = store
     self.historyStore = historyStore
     self.deviceInfoProvider = deviceInfoProvider
+    self.audioIOFactory = audioIOFactory
+    self.idleTimer = idleTimer
+    self.analysisOptions = analysisOptions
     self.step = step
   }
 
@@ -65,7 +77,13 @@ final class MeasurementFlowModel {
     if session.participationCode.isEmpty, let last = history.lastParticipationCode {
       session.participationCode = last
     }
-    batteryLevel = await deviceInfoProvider.current().batteryLevel
+    let information = await deviceInfoProvider.current()
+    batteryLevel = information.batteryLevel
+    if session.devices.recorder == nil {
+      session.devices.recorder = RecorderDevice(
+        model: information.model, ios: information.systemVersion, inputDataSource: nil,
+        polarPattern: nil)
+    }
   }
 
   // MARK: - 遷移
@@ -97,7 +115,13 @@ final class MeasurementFlowModel {
     case .positions:
       // すべての位置に回答があり、「測定できない」が残っていないこと（spec 4.4.3）。
       positionPlanner?.isConfirmed ?? false
-    case .setup, .measurement, .postCheck, .results, .upload:
+    case .setup:
+      // 音量テストと暗騒音が終わっていること（spec 6.9）。
+      measurementRunner?.isSetupComplete ?? false
+    case .measurement:
+      // すべての位置の測定が終わっていること（spec 6.10）。
+      measurementRunner?.stage == .finished
+    case .postCheck, .results, .upload:
       true
     }
   }
@@ -139,6 +163,9 @@ final class MeasurementFlowModel {
       preparePositionPlanner()
     case .positions:
       positionPlanner?.apply(to: &session)
+      prepareMeasurementRunner()
+    case .measurement:
+      measurementRunner?.apply(to: &session)
     case .conditions:
       // 2台モードでは iPhone の準備チェックに項目が増える（spec 6.6）。
       // 戻ってきた場合に確認済みの印が消えないよう、既にある項目の状態は引き継ぐ。
@@ -179,6 +206,35 @@ final class MeasurementFlowModel {
     }
     positionPlanner = PositionPlanner(
       room: session.room, mode: session.conditions.mode, parameters: parameters.positioning)
+  }
+
+  /// 測定の進行を用意する（spec 6.9、6.10）。
+  ///
+  /// 練習モードでは端末に残さないよう、一時の場所へ保存する（spec 6.14）。
+  func prepareMeasurementRunner() {
+    guard measurementRunner == nil, let planner = positionPlanner else { return }
+    let measurementStore: any SessionStore =
+      session.practice
+      ? FileSessionStore(
+        rootDirectory: FileManager.default.temporaryDirectory
+          .appendingPathComponent("practice-\(session.sessionID.uuidString)", isDirectory: true))
+      : store
+    measurementRunner = MeasurementRunner(
+      positions: planner.positions,
+      mode: session.conditions.mode,
+      defaultMounting: session.conditions.defaultMounting,
+      audioIO: audioIOFactory(),
+      fileStore: MeasurementFileStore(sessionID: session.sessionID, store: measurementStore),
+      parameters: parameters.measurement,
+      config: parameters,
+      analysisOptions: analysisOptions,
+      idleTimer: idleTimer,
+      configVersion: session.configVersion)
+  }
+
+  /// 位置の案内（spec 4.4.3）。
+  func guidance(for position: MeasurementPosition) -> PositionGuidance {
+    PositionGuidance(position: position, room: session.room, parameters: parameters.positioning)
   }
 
   // MARK: - 入力の検証（spec 6.4）

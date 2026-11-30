@@ -49,8 +49,6 @@ struct MeasurementFlowModelTests {
     #expect(FlowStep.total == 13)
     #expect(FlowStep.overview.progressText == "1 / 13")
     #expect(FlowStep.upload.progressText == "13 / 13")
-    #expect(FlowStep.roomChecklist.isImplemented)
-    #expect(!FlowStep.positions.isImplemented)
   }
 
   @Test("入力が揃うまで次へ進めない")
