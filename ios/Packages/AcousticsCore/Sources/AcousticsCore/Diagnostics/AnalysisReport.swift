@@ -34,6 +34,8 @@ public struct AnalysisReport: Codable, Equatable, Sendable {
     public var mounting: MountingMethod
     /// 直接音を除去した時間窓 [ms]。除去しなかった場合は `nil`。
     public var directRemovalMs: Double?
+    /// 録音側が鳴らした系列にプリロールが含まれるか（spec 4.9）。
+    public var includesPreroll: Bool
 
     private enum CodingKeys: String, CodingKey {
       case sampleCount = "sample_count"
@@ -41,18 +43,20 @@ public struct AnalysisReport: Codable, Equatable, Sendable {
       case mode
       case mounting
       case directRemovalMs = "direct_removal_ms"
+      case includesPreroll = "includes_preroll"
     }
 
     /// 各項目を指定して作る。
     public init(
       sampleCount: Int, sampleRateHz: Double, mode: MeasurementMode, mounting: MountingMethod,
-      directRemovalMs: Double?
+      directRemovalMs: Double?, includesPreroll: Bool
     ) {
       self.sampleCount = sampleCount
       self.sampleRateHz = sampleRateHz
       self.mode = mode
       self.mounting = mounting
       self.directRemovalMs = directRemovalMs
+      self.includesPreroll = includesPreroll
     }
   }
 
@@ -278,7 +282,8 @@ public struct AnalysisReport: Codable, Equatable, Sendable {
     self.parameters = parameters
     self.recording = Recording(
       sampleCount: recordingSampleCount, sampleRateHz: sampleRate, mode: takeAnalysis.mode,
-      mounting: takeAnalysis.mounting, directRemovalMs: takeAnalysis.directRemovalMs)
+      mounting: takeAnalysis.mounting, directRemovalMs: takeAnalysis.directRemovalMs,
+      includesPreroll: takeAnalysis.options.includesPreroll)
     self.extraction = Extraction(
       starts: takeAnalysis.impulseResponses.extractionStarts,
       peakOffset: takeAnalysis.impulseResponses.peakOffset,

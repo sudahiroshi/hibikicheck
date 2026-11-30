@@ -1,10 +1,27 @@
 name = "ReverbMeterTools"
 uuid = "7d3f9a52-6c1e-4b8a-9f2d-0e5c8a1b4d76"
-authors = ["保育施設 残響時間測定アプリ"]
 version = "0.1.0"
+authors = ["保育施設 残響時間測定アプリ"]
 
-# 依存パッケージは `tools/README.md` の手順（Pkg.add）で追加する。
-# UUID を手で書くと誤りが入りやすいため、ここには書かない。
+[deps]
+DSP = "717857b8-e6f2-59f4-9121-6e50c889abd2"
+FFTW = "7a1cc6ca-52ef-59f5-83cd-3a7055c09341"
+JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
+Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
+Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+WAV = "8149f6b0-98f6-5db9-b78f-408fbbb8ef88"
 
 [compat]
-julia = "1.9"
+DSP = "0.8.7"
+FFTW = "1.10.0"
+JSON = "1.13.4"
+Plots = "1.41.9"
+Printf = "1.11.0"
+Random = "1.11.0"
+Statistics = "1.11.5"
+Test = "1.11.0"
+WAV = "1.2.0"
+julia = "1.11"
