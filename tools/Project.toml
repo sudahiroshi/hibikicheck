@@ -1,0 +1,10 @@
+name = "ReverbMeterTools"
+uuid = "7d3f9a52-6c1e-4b8a-9f2d-0e5c8a1b4d76"
+authors = ["保育施設 残響時間測定アプリ"]
+version = "0.1.0"
+
+# 依存パッケージは `tools/README.md` の手順（Pkg.add）で追加する。
+# UUID を手で書くと誤りが入りやすいため、ここには書かない。
+
+[compat]
+julia = "1.9"
