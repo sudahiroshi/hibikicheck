@@ -212,7 +212,8 @@ public enum WaveFile {
     case .int16:
       return Float(Int16(bitPattern: readUInt16(bytes, at: offset))) / 32768
     case .int24:
-      var raw = Int32(bytes[offset]) | (Int32(bytes[offset + 1]) << 8)
+      var raw =
+        Int32(bytes[offset]) | (Int32(bytes[offset + 1]) << 8)
         | (Int32(bytes[offset + 2]) << 16)
       if raw >= 0x80_0000 { raw -= 0x100_0000 }
       return Float(raw) / 8_388_608

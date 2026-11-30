@@ -10,6 +10,8 @@ public struct AnalysisParameters: Equatable, Sendable {
   public var bands: BandParameters
   /// 減衰曲線と残響時間（spec 5.4）。
   public var decay: DecayParameters
+  /// 積分の打ち切り点の求め方（spec 5.4）。
+  public var truncation: LundebyParameters
   /// 検証用の方法 2 の正則化（spec 5.1.2）。
   public var regularization: RegularizationParameters
   /// 方法 1 と方法 2 の差の許容値 [%]（spec 15.5。妥当性は todo.md 段階 1）。
@@ -21,6 +23,7 @@ public struct AnalysisParameters: Equatable, Sendable {
     directSoundRemoval: DirectSoundRemoval = .init(),
     bands: BandParameters = .init(),
     decay: DecayParameters = .init(),
+    truncation: LundebyParameters = .default,
     regularization: RegularizationParameters = .init(),
     methodComparisonTolerancePct: Double = 2.0
   ) {
@@ -28,6 +31,7 @@ public struct AnalysisParameters: Equatable, Sendable {
     self.directSoundRemoval = directSoundRemoval
     self.bands = bands
     self.decay = decay
+    self.truncation = truncation
     self.regularization = regularization
     self.methodComparisonTolerancePct = methodComparisonTolerancePct
   }
@@ -42,6 +46,7 @@ extension AnalysisParameters: Codable {
     case directSoundRemoval = "direct_removal"
     case bands
     case decay
+    case truncation
     case regularization
     case methodComparisonTolerancePct = "method_comparison_tolerance_pct"
   }
@@ -55,6 +60,7 @@ extension AnalysisParameters: Codable {
       directSoundRemoval: try container.value(.directSoundRemoval, fallback.directSoundRemoval),
       bands: try container.value(.bands, fallback.bands),
       decay: try container.value(.decay, fallback.decay),
+      truncation: try container.value(.truncation, fallback.truncation),
       regularization: try container.value(.regularization, fallback.regularization),
       methodComparisonTolerancePct: try container.value(
         .methodComparisonTolerancePct, fallback.methodComparisonTolerancePct)
@@ -169,16 +175,24 @@ public struct DecayParameters: Equatable, Sendable {
   public var t20RangeDb: ClosedRange<Double>
   /// T30 の回帰区間 [dB]。
   public var t30RangeDb: ClosedRange<Double>
+  /// 積分を始める点を決めるしきい値（ピークからの下がり幅）[dB]。
+  ///
+  /// ピークより手前でこの値を最初に超える点から積分する。帯域通過フィルタや帯域制限
+  /// されたインパルスは立ち上がりを時間方向に広げるため、ピークそのものから積分すると
+  /// 立ち上がりのエネルギーが抜ける（ISO 3382-1 の考え方）。
+  public var integrationStartBelowPeakDb: Double
 
   /// 各項目を指定して作る。省略した項目は spec の初期値になる。
   public init(
     edtRangeDb: ClosedRange<Double> = -10...0,
     t20RangeDb: ClosedRange<Double> = -25...(-5),
-    t30RangeDb: ClosedRange<Double> = -35...(-5)
+    t30RangeDb: ClosedRange<Double> = -35...(-5),
+    integrationStartBelowPeakDb: Double = 20
   ) {
     self.edtRangeDb = edtRangeDb
     self.t20RangeDb = t20RangeDb
     self.t30RangeDb = t30RangeDb
+    self.integrationStartBelowPeakDb = integrationStartBelowPeakDb
   }
 }
 
@@ -187,6 +201,7 @@ extension DecayParameters: Codable {
     case edtRangeDb = "edt_range_db"
     case t20RangeDb = "t20_range_db"
     case t30RangeDb = "t30_range_db"
+    case integrationStartBelowPeakDb = "integration_start_below_peak_db"
   }
 
   /// JSON では `[下限, 上限]` の配列で表す（例：T20 は `[-25, -5]`）。
@@ -207,7 +222,9 @@ extension DecayParameters: Codable {
     self.init(
       edtRangeDb: try range(.edtRangeDb, fallback.edtRangeDb),
       t20RangeDb: try range(.t20RangeDb, fallback.t20RangeDb),
-      t30RangeDb: try range(.t30RangeDb, fallback.t30RangeDb)
+      t30RangeDb: try range(.t30RangeDb, fallback.t30RangeDb),
+      integrationStartBelowPeakDb: try container.value(
+        .integrationStartBelowPeakDb, fallback.integrationStartBelowPeakDb)
     )
   }
 
@@ -217,6 +234,7 @@ extension DecayParameters: Codable {
     try container.encode([edtRangeDb.lowerBound, edtRangeDb.upperBound], forKey: .edtRangeDb)
     try container.encode([t20RangeDb.lowerBound, t20RangeDb.upperBound], forKey: .t20RangeDb)
     try container.encode([t30RangeDb.lowerBound, t30RangeDb.upperBound], forKey: .t30RangeDb)
+    try container.encode(integrationStartBelowPeakDb, forKey: .integrationStartBelowPeakDb)
   }
 }
 

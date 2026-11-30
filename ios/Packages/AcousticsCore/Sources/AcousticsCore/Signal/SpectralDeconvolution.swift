@@ -100,7 +100,8 @@ public enum SpectralDeconvolution {
       throw AcousticsError.insufficientData(required: 1, actual: 0)
     }
 
-    let inBandEpsilon = max(regularization.inBandEpsilonRatio * inBandMaximum, Double.leastNormalMagnitude)
+    let inBandEpsilon = max(
+      regularization.inBandEpsilonRatio * inBandMaximum, Double.leastNormalMagnitude)
     let outOfBandEpsilon = max(
       regularization.outOfBandEpsilonRatio * inBandMaximum, Double.leastNormalMagnitude)
     let logIn = log(inBandEpsilon)

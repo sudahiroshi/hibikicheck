@@ -82,7 +82,8 @@ public enum ImpulseResponseExtractor {
       let window = min(Int((Self.correlationWindowS * sampleRate).rounded()), segmentCount)
       for index in 1..<responses.count {
         let shift = bestAlignmentShift(
-          reference: reference, target: responses[index], window: window, maximumShift: maximumShift)
+          reference: reference, target: responses[index], window: window, maximumShift: maximumShift
+        )
         shifts[index] = shift
         starts[index] += shift
         responses[index] = segment(of: deconvolved, start: starts[index], count: segmentCount)
