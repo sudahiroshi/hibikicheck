@@ -182,6 +182,7 @@ x_inv(t') = x(T − t') · exp(−t'/L),  0 ≤ t' < T
 - 最初の位置での本測定の前に、スイープを1回だけ鳴らして録音する。
 - システム音量（`AVAudioSession.outputVolume`）が最大でなければ、最大にするよう案内する（アプリからシステム音量は変更しない）。
 - 録音のピークが −1 dBFS 以上（音割れ）ならデジタル振幅を 6 dB 下げて再テスト。ピークが −40 dBFS 未満なら「スピーカーがふさがれていないか」を案内する。
+- 再テストを含めたテストの回数は最大3回（初期値。設定値 `volume_test.max_attempts`）までとする。3回目でも音割れが収まらない場合は、さらに 6 dB 下げた振幅を採用し、「周りが静かか、ケースでふさがれていないか」を案内して先へ進む。
 - 決定したデジタル振幅を記録する。2台モードでは再生側の音量を確認する。
 
 ### 4.9 2台モードの連携
@@ -505,7 +506,7 @@ x_inv(t') = x(T − t') · exp(−t'/L),  0 ≤ t' < T
   "texts": { "overview_notice": "測定の前に、部屋をできるだけ片付けてください。" } }
 ```
 - **`params` と `texts` は変更したい項目だけを書く。** 書かれていない項目はアプリ同梱の既定値（本書の初期値）のまま残る。
-- `params` の主なキー：`ess`（4.2節）、`analysis`（5章）、`qc`（5.5節）、`mode_dual_volume_m3`（4.3節）、`noise_duration_s`（4.7節）、`volume_test`（4.8節）、`countdown_seconds`（4.6節）、`audio_retention_days`（8.1節）、`room_input`（6.4節の入力範囲）、`participation_code`（7.1節の形式）。
+- `params` の主なキー：`ess`（4.2節）、`analysis`（5章）、`qc`（5.5節）、`mode_dual_volume_m3`（4.3節）、`noise_duration_s`（4.7節）、`volume_test`（4.8節）、`countdown_seconds`（4.6節）、`audio_retention_days`（8.1節）、`room_input`（6.4節の入力範囲）、`participation_code`（7.1節の形式）、`positioning`（4.4節の測定位置）、`mounting`（4.5節の設置の案内）。
 - `texts` は画面に出す文面（6.1節、6.2節など）。日本語のみなのでローカライズの仕組みは使わない（12章）。
 - `min_app_version` より古い場合はアップデートを促す。
 - 送信はすべて `POST`、本文は JSON、`action` で処理を振り分ける（Apps Script と将来の Cloud Run で同じ仕様にする）。
