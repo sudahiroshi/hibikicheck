@@ -195,6 +195,8 @@ x_inv(t') = x(T − t') · exp(−t'/L),  0 ≤ t' < T
   3. 録音側が録音を開始し、`play` を送信
   4. 再生側は受信から 1.0 s 後に系列（プリロールなし、スイープ＋無音 × 3）を再生し、終了後 `done` を返す
   5. 録音側は `done` 受信後 3.0 s 録音を続けて終了する
+- 待ち時間の上限（設定値 `peer`）：接続の成立 30 s（`connect_s`）、`ready` の受信 10 s（`ready_s`）、`done` の受信は「再生に要する時間＋`done_margin_s`（初期値 10 s）」。超えた場合はそのテイクを中止し、再測定を促す。
+- どちらかの端末で処理できない事態が起きた場合は `failed`（理由）を相手へ送る。受け取った側はそのテイクを中止する。
 - 接続が切れた場合はそのテイクを中止し、再接続して再測定する。
 - 再生側は音声データを保存・送信しない。再生側の機種名と iOS バージョンは録音側に送り、記録する。
 
@@ -506,7 +508,7 @@ x_inv(t') = x(T − t') · exp(−t'/L),  0 ≤ t' < T
   "texts": { "overview_notice": "測定の前に、部屋をできるだけ片付けてください。" } }
 ```
 - **`params` と `texts` は変更したい項目だけを書く。** 書かれていない項目はアプリ同梱の既定値（本書の初期値）のまま残る。
-- `params` の主なキー：`ess`（4.2節）、`analysis`（5章）、`qc`（5.5節）、`mode_dual_volume_m3`（4.3節）、`noise_duration_s`（4.7節）、`volume_test`（4.8節）、`countdown_seconds`（4.6節）、`audio_retention_days`（8.1節）、`room_input`（6.4節の入力範囲）、`participation_code`（7.1節の形式）、`positioning`（4.4節の測定位置）、`mounting`（4.5節の設置の案内）。
+- `params` の主なキー：`ess`（4.2節）、`analysis`（5章）、`qc`（5.5節）、`mode_dual_volume_m3`（4.3節）、`noise_duration_s`（4.7節）、`volume_test`（4.8節）、`countdown_seconds`（4.6節）、`audio_retention_days`（8.1節）、`room_input`（6.4節の入力範囲）、`participation_code`（7.1節の形式）、`positioning`（4.4節の測定位置）、`mounting`（4.5節の設置の案内）、`peer`（4.9節の2台モードの待ち時間）。
 - `texts` は画面に出す文面（6.1節、6.2節など）。日本語のみなのでローカライズの仕組みは使わない（12章）。
 - `min_app_version` より古い場合はアップデートを促す。
 - 送信はすべて `POST`、本文は JSON、`action` で処理を振り分ける（Apps Script と将来の Cloud Run で同じ仕様にする）。
