@@ -608,3 +608,129 @@ struct PositionFlowIntegrationTests {
     #expect(planner.positions.map(\.label) == ["P1", "P2", "P3", "P4"])
   }
 }
+
+/// 初期配置の制約の判定（spec 4.4.2、4.4.4）。
+@MainActor
+@Suite("初期配置の注意")
+struct InitialPositionViolationTests {
+  @Test("制約を満たす部屋では注意を出さない")
+  func noViolationsInTypicalRoom() {
+    let planner = PositionPlanner(
+      room: TestRooms.standard(), mode: .dual, parameters: PositioningParameters())
+    let allClear = planner.positions.allSatisfy(\.violations.isEmpty)
+    #expect(allClear)
+  }
+
+  @Test("凹凸の部屋で切り欠きに近い位置に注意を出す（spec 4.4.4 の制約 2）")
+  func warnsNearNotch() {
+    // 7.2 × 9.0 m の右奥に 2.0 × 2.5 m の切り欠き。S1（0.62, 0.79）が切り欠きに近い。
+    let room = RoomRecord(
+      name: "凹凸", shape: .notched, widthM: 7.2, depthM: 9.0,
+      notch: NotchRecord(corner: .rightBack, widthM: 2.0, depthM: 2.5),
+      ceiling: CeilingRecord(type: .flat, heightM: 2.8))
+    let planner = PositionPlanner(room: room, mode: .dual, parameters: PositioningParameters())
+
+    let s1 = try! #require(planner.positions.first { $0.label == "S1" })
+    #expect(s1.violations.contains(.notchClearance))
+    // ほかの位置には注意を出さない。
+    let m1 = try! #require(planner.positions.first { $0.label == "M1" })
+    #expect(m1.violations.isEmpty)
+  }
+
+  @Test("狭い部屋で反対の役割に近い位置に注意を出す（spec 4.4.4 の制約 4）")
+  func warnsWhenTooCloseToOppositeRole() {
+    let planner = PositionPlanner(
+      room: TestRooms.narrow(), mode: .dual, parameters: PositioningParameters())
+    // V = 36 m³ なので d_min = 0.92 m。M2 と S2 は 0.87 m しか離れていない。
+    let flagged = planner.positions.filter { $0.violations.contains(.oppositeRoleDistance) }
+    #expect(flagged.map(\.label).sorted() == ["M2", "S2"])
+  }
+
+  @Test("1台モードでは反対の役割の制約を見ない（spec 4.4.4）")
+  func singleModeIgnoresOppositeRole() {
+    let planner = PositionPlanner(
+      room: TestRooms.narrow(), mode: .single, parameters: PositioningParameters())
+    let noOppositeWarning = planner.positions.allSatisfy {
+      !$0.violations.contains(.oppositeRoleDistance)
+    }
+    #expect(noOppositeWarning)
+  }
+
+  @Test("置き換えた位置の注意は消える")
+  func replacementClearsViolations() {
+    let room = RoomRecord(
+      name: "凹凸", shape: .notched, widthM: 7.2, depthM: 9.0,
+      notch: NotchRecord(corner: .rightBack, widthM: 2.0, depthM: 2.5),
+      ceiling: CeilingRecord(type: .flat, heightM: 2.8))
+    let planner = PositionPlanner(room: room, mode: .dual, parameters: PositioningParameters())
+    planner.answers = ["M1": .measurable, "M2": .measurable, "S1": .impossible, "S2": .measurable]
+    planner.apply()
+
+    let s1 = try! #require(planner.positions.first { $0.label == "S1" })
+    #expect(s1.source == .replaced)
+    #expect(s1.violations.isEmpty)
+  }
+
+  @Test("手動で置くと注意が取り直される（spec 4.4.5）")
+  func manualPlacementRefreshesViolations() {
+    let planner = PositionPlanner(
+      room: TestRooms.standard(), mode: .dual, parameters: PositioningParameters())
+    planner.place(label: "M1", at: RoomPoint(xM: 0.2, yM: 4.0))
+    let m1 = try! #require(planner.positions.first { $0.label == "M1" })
+    #expect(m1.violations.contains(.wallDistance))
+
+    // 問題のない場所に置き直すと注意が消える。
+    planner.place(label: "M1", at: RoomPoint(xM: 1.8, yM: 5.0))
+    let moved = try! #require(planner.positions.first { $0.label == "M1" })
+    #expect(moved.violations.isEmpty)
+  }
+}
+
+/// 画面に出す注意の対象（spec 4.4.4 の制約のうち、置ける場所かどうかに関わるもの）。
+@MainActor
+@Suite("注意として出す制約の範囲")
+struct AdvisoryConstraintTests {
+  @Test("対称性は注意の対象にしない")
+  func symmetryIsNotAdvisory() {
+    // spec 4.4.2 の S1 (0.62, 0.79) と S2 (0.41, 0.21) はほぼ点対称で、
+    // 幅 10 m 未満の部屋では必ず制約 5 に当たる。注意として出すと常に表示されてしまう。
+    #expect(!PositionConstraintKind.advisory.contains(.symmetry))
+    #expect(!PositionConstraintKind.advisory.contains(.rejectedClearance))
+
+    let checker = PositionConstraintChecker(
+      room: TestRooms.standard(), mode: .dual, parameters: PositioningParameters())
+    let positions = InitialPositions.positions(for: .dual, parameters: PositioningParameters())
+    let s1 = positions.first { $0.label == "S1" }!
+    let others = positions.filter { $0.label != "S1" }
+    let violations = checker.violations(
+      of: s1.pointM(widthM: 6, depthM: 8), role: s1.role, adopted: others, rejected: [])
+    // 判定そのものは spec どおり対称性を検出する（置き換え先を選ぶときに使う）。
+    #expect(violations.contains(.symmetry))
+
+    // 画面の注意には出さない。
+    let planner = PositionPlanner(
+      room: TestRooms.standard(), mode: .dual, parameters: PositioningParameters())
+    let shown = planner.positions.flatMap(\.violations)
+    #expect(!shown.contains(.symmetry))
+  }
+
+  @Test("置き換え先を選ぶときは 5 つの制約をすべて使う（spec 4.4.4）")
+  func replacementUsesAllConstraints() throws {
+    let room = TestRooms.standard()
+    let parameters = PositioningParameters()
+    let positions = InitialPositions.positions(for: .dual, parameters: parameters)
+    let target = positions[0]
+    let others = Array(positions.dropFirst())
+    let replacement = try #require(
+      PositionReplacer.replacement(
+        for: target, adopted: others, rejected: [target], room: room, mode: .dual,
+        parameters: parameters))
+
+    let checker = PositionConstraintChecker(room: room, mode: .dual, parameters: parameters)
+    let violations = checker.violations(
+      of: replacement.position.pointM(widthM: room.widthM, depthM: room.depthM),
+      role: target.role, adopted: others,
+      rejected: [target.pointM(widthM: room.widthM, depthM: room.depthM)])
+    #expect(!violations.contains(.symmetry), "置き換え先は対称性も満たす")
+  }
+}

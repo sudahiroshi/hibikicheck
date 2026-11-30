@@ -28,11 +28,26 @@ struct PositionsScreen: View {
           Text(planner.guidance(for: position).text)
             .font(.callout)
           if !position.violations.isEmpty {
+            // 初期配置は部屋の形によらない固定の比率なので、凹凸や狭い部屋では
+            // 条件を満たさないことがある（spec 4.4.2、4.4.4）。進行は止めない。
             ForEach(position.violations, id: \.self) { violation in
               Label(violation.label, systemImage: "exclamationmark.triangle")
                 .font(.footnote)
                 .foregroundStyle(.orange)
             }
+            Text("この場所でも測定できますが、置ける場所がほかにあれば「測定できない」を選んでください。")
+              .font(.caption)
+              .foregroundStyle(.secondary)
+          }
+          if !position.relaxedConstraints.isEmpty {
+            Label(
+              "条件を緩めて選んだ場所です（"
+                + position.relaxedConstraints.map(\.label)
+                .joined(separator: "、") + "）。",
+              systemImage: "info.circle"
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
           }
           Picker("この場所は", selection: answerBinding(for: position)) {
             Text("選んでください").tag(PositionPlanner.Answer?.none)

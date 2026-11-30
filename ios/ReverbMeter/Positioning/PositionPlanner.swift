@@ -58,6 +58,29 @@ final class PositionPlanner {
     self.mode = mode
     self.parameters = parameters
     self.positions = InitialPositions.positions(for: mode, parameters: parameters)
+    refreshViolations()
+  }
+
+  /// すべての位置について、満たしていない制約を取り直す。
+  ///
+  /// 初期配置（spec 4.4.2）は部屋の形によらない固定の比率なので、凹凸や狭い部屋では
+  /// 制約を満たさないことがある。進行は止めず、画面で注意を出すために記録する。
+  ///
+  /// 記録するのは `PositionConstraintKind.advisory` の 3 つだけ。置き換えで意図的に
+  /// 緩めた制約（spec 4.4.4）は違反として扱わない。
+  func refreshViolations() {
+    let checker = self.checker
+    let rejectedPoints = rejectedPositions.map {
+      $0.pointM(widthM: room.widthM, depthM: room.depthM)
+    }
+    for index in positions.indices {
+      let others = positions.enumerated().filter { $0.offset != index }.map(\.element)
+      let found = checker.violations(
+        of: positions[index].pointM(widthM: room.widthM, depthM: room.depthM),
+        role: positions[index].role, adopted: others, rejected: rejectedPoints,
+        relaxed: Set(positions[index].relaxedConstraints))
+      positions[index].violations = found.filter(PositionConstraintKind.advisory.contains)
+    }
   }
 
   /// 制約の判定。
@@ -125,6 +148,8 @@ final class PositionPlanner {
       }
     }
 
+    refreshViolations()
+
     if failed {
       requiresManualPlacement = true
       manualPlacementReason = "条件を満たす置き換え先が見つかりませんでした。"
@@ -142,14 +167,12 @@ final class PositionPlanner {
   /// 指定した点に位置を置く。制約を満たさなくても確定できるが、満たさない制約を記録する。
   func place(label: String, at point: RoomPoint) {
     guard let index = positions.firstIndex(where: { $0.label == label }) else { return }
-    let others = positions.enumerated().filter { $0.offset != index }.map(\.element)
     positions[index].fx = clampedFraction(point.xM / max(room.widthM, 0.001))
     positions[index].fy = clampedFraction(point.yM / max(room.depthM, 0.001))
     positions[index].source = .manual
-    positions[index].violations = checker.violations(
-      of: positions[index].pointM(widthM: room.widthM, depthM: room.depthM),
-      role: positions[index].role, adopted: others,
-      rejected: rejectedPositions.map { $0.pointM(widthM: room.widthM, depthM: room.depthM) })
+    positions[index].relaxedConstraints = []
+    // 動かすとほかの位置との関係も変わるので、全体を取り直す。
+    refreshViolations()
     answers[label] = .measurable
   }
 
@@ -161,14 +184,10 @@ final class PositionPlanner {
     guard let index = positions.firstIndex(where: { $0.label == label }) else { return false }
     let original = positions[index].pointM(widthM: room.widthM, depthM: room.depthM)
     guard original.distance(to: point) <= parameters.maximumAdjustmentM else { return false }
-    let others = positions.enumerated().filter { $0.offset != index }.map(\.element)
     positions[index].fx = clampedFraction(point.xM / max(room.widthM, 0.001))
     positions[index].fy = clampedFraction(point.yM / max(room.depthM, 0.001))
     positions[index].source = .adjusted
-    positions[index].violations = checker.violations(
-      of: positions[index].pointM(widthM: room.widthM, depthM: room.depthM),
-      role: positions[index].role, adopted: others,
-      rejected: rejectedPositions.map { $0.pointM(widthM: room.widthM, depthM: room.depthM) })
+    refreshViolations()
     return true
   }
 

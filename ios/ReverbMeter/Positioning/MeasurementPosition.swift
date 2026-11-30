@@ -41,6 +41,20 @@ enum PositionConstraintKind: String, Equatable, Sendable, CaseIterable, Codable 
   /// 制約 5：対称な位置を避ける。
   case symmetry
 
+  /// 画面で注意として出す制約。
+  ///
+  /// 置ける場所かどうかに関わる 3 つに絞る。
+  ///
+  /// - 制約 3（測定できない位置から離す）は置き換え先を選ぶときの条件で、
+  ///   いま提示している位置には当てはまらない。
+  /// - 制約 5（対称性）は spec 4.4.2 の初期値がもともと満たしていない。
+  ///   S1 (0.62, 0.79) と S2 (0.41, 0.21) はほぼ点対称で、幅が 10 m 未満の部屋では
+  ///   必ず 0.3 m 以内に入るため、注意として出すと常に表示されてしまう。
+  ///   置き換え先を選ぶときには spec どおり 5 つすべてを使う。
+  static let advisory: Set<PositionConstraintKind> = [
+    .wallDistance, .notchClearance, .oppositeRoleDistance,
+  ]
+
   /// 画面に出す説明。
   var label: String {
     switch self {
