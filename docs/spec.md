@@ -492,8 +492,20 @@ x_inv(t') = x(T − t') · exp(−t'/L),  0 ≤ t' < T
 ```json
 { "config_version": "2026-11-28.1", "api_url": "https://script.google.com/macros/s/.../exec",
   "min_app_version": "1.0.0", "privacy_policy_url": "...", "contact": "...",
-  "params": { "ess": { "f1_hz": 150 }, "qc": { "decay_range_db": 35 }, "mode_dual_volume_m3": 150 } }
+  "params": {
+    "ess": { "f1_hz": 150 },
+    "analysis": { "decay": { "t20_range_db": [-25, -5] } },
+    "qc": { "decay_range_db": 35 },
+    "mode_dual_volume_m3": 150,
+    "countdown_seconds": 10,
+    "room_input": { "dimension_range_m": [1.5, 30.0] },
+    "participation_code": { "min_length": 6, "max_length": 12 }
+  },
+  "texts": { "overview_notice": "測定の前に、部屋をできるだけ片付けてください。" } }
 ```
+- **`params` と `texts` は変更したい項目だけを書く。** 書かれていない項目はアプリ同梱の既定値（本書の初期値）のまま残る。
+- `params` の主なキー：`ess`（4.2節）、`analysis`（5章）、`qc`（5.5節）、`mode_dual_volume_m3`（4.3節）、`noise_duration_s`（4.7節）、`volume_test`（4.8節）、`countdown_seconds`（4.6節）、`audio_retention_days`（8.1節）、`room_input`（6.4節の入力範囲）、`participation_code`（7.1節の形式）。
+- `texts` は画面に出す文面（6.1節、6.2節など）。日本語のみなのでローカライズの仕組みは使わない（12章）。
 - `min_app_version` より古い場合はアップデートを促す。
 - 送信はすべて `POST`、本文は JSON、`action` で処理を振り分ける（Apps Script と将来の Cloud Run で同じ仕様にする）。
 - 応答は JSON：`{ "status": "ok" | "duplicate" | "error", "error_code": "...", "message": "...", ... }`。
