@@ -11,6 +11,7 @@
     "push": "clasp push",
     "pull": "clasp pull",
     "open": "clasp open",
+    "deployments": "clasp deployments",
     "deploy": "clasp deploy"
   },
   "devDependencies": {
