@@ -13,6 +13,8 @@ struct ConfigParameters: Equatable, Sendable {
   var modeDualVolumeM3: Double
   /// 暗騒音の録音長 [s]（spec 4.7）。
   var noiseDurationS: Double
+  /// 測定開始前のカウントダウンの長さ [s]（spec 4.6）。
+  var countdownSeconds: Int
   /// 音量テスト（spec 4.8）。
   var volumeTest: VolumeTestParameters
   /// 送信完了後に端末から音声を消すまでの日数（spec 8.1。todo.md 段階 8）。
@@ -22,12 +24,14 @@ struct ConfigParameters: Equatable, Sendable {
     measurement: MeasurementParameters = .default,
     modeDualVolumeM3: Double = 150,
     noiseDurationS: Double = 30,
+    countdownSeconds: Int = 10,
     volumeTest: VolumeTestParameters = VolumeTestParameters(),
     audioRetentionDays: Int = 7
   ) {
     self.measurement = measurement
     self.modeDualVolumeM3 = modeDualVolumeM3
     self.noiseDurationS = noiseDurationS
+    self.countdownSeconds = countdownSeconds
     self.volumeTest = volumeTest
     self.audioRetentionDays = audioRetentionDays
   }
@@ -37,6 +41,7 @@ extension ConfigParameters: Codable {
   private enum CodingKeys: String, CodingKey {
     case modeDualVolumeM3 = "mode_dual_volume_m3"
     case noiseDurationS = "noise_duration_s"
+    case countdownSeconds = "countdown_seconds"
     case volumeTest = "volume_test"
     case audioRetentionDays = "audio_retention_days"
   }
@@ -51,6 +56,8 @@ extension ConfigParameters: Codable {
         ?? fallback.modeDualVolumeM3,
       noiseDurationS: try container.decodeIfPresent(Double.self, forKey: .noiseDurationS)
         ?? fallback.noiseDurationS,
+      countdownSeconds: try container.decodeIfPresent(Int.self, forKey: .countdownSeconds)
+        ?? fallback.countdownSeconds,
       volumeTest: try container.decodeIfPresent(VolumeTestParameters.self, forKey: .volumeTest)
         ?? fallback.volumeTest,
       audioRetentionDays: try container.decodeIfPresent(Int.self, forKey: .audioRetentionDays)
@@ -63,6 +70,7 @@ extension ConfigParameters: Codable {
     var container = encoder.container(keyedBy: CodingKeys.self)
     try container.encode(modeDualVolumeM3, forKey: .modeDualVolumeM3)
     try container.encode(noiseDurationS, forKey: .noiseDurationS)
+    try container.encode(countdownSeconds, forKey: .countdownSeconds)
     try container.encode(volumeTest, forKey: .volumeTest)
     try container.encode(audioRetentionDays, forKey: .audioRetentionDays)
   }

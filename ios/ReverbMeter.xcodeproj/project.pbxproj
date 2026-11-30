@@ -11,6 +11,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		1A00000000000000000000C2 /* ReverbMeterTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ReverbMeterTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		1A00000000000000000000A3 /* ReverbMeter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ReverbMeter.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -25,6 +26,11 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		1A00000000000000000000C3 /* ReverbMeterTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ReverbMeterTests;
+			sourceTree = "<group>";
+		};
 		1A00000000000000000000A4 /* ReverbMeter */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -36,6 +42,13 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		1A00000000000000000000C5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		1A00000000000000000000A9 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -51,6 +64,7 @@
 			isa = PBXGroup;
 			children = (
 				1A00000000000000000000A4 /* ReverbMeter */,
+				1A00000000000000000000C3 /* ReverbMeterTests */,
 				1A00000000000000000000A7 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -59,6 +73,7 @@
 			isa = PBXGroup;
 			children = (
 				1A00000000000000000000A3 /* ReverbMeter.app */,
+				1A00000000000000000000C2 /* ReverbMeterTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -66,6 +81,27 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		1A00000000000000000000C1 /* ReverbMeterTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1A00000000000000000000C7 /* Build configuration list for PBXNativeTarget "ReverbMeterTests" */;
+			buildPhases = (
+				1A00000000000000000000C4 /* Sources */,
+				1A00000000000000000000C5 /* Frameworks */,
+				1A00000000000000000000C6 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				1A00000000000000000000CB /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				1A00000000000000000000C3 /* ReverbMeterTests */,
+			);
+			name = ReverbMeterTests;
+			productName = ReverbMeterTests;
+			productReference = 1A00000000000000000000C2 /* ReverbMeterTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		1A00000000000000000000A2 /* ReverbMeter */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 1A00000000000000000000AC /* Build configuration list for PBXNativeTarget "ReverbMeter" */;
@@ -90,6 +126,24 @@
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
+
+/* Begin PBXTargetDependency section */
+		1A00000000000000000000CB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1A00000000000000000000A2 /* ReverbMeter */;
+			targetProxy = 1A00000000000000000000CC /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXContainerItemProxy section */
+		1A00000000000000000000CC /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1A00000000000000000000A1 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1A00000000000000000000A2;
+			remoteInfo = ReverbMeter;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXProject section */
 		1A00000000000000000000A1 /* Project object */ = {
@@ -122,11 +176,19 @@
 			projectRoot = "";
 			targets = (
 				1A00000000000000000000A2 /* ReverbMeter */,
+				1A00000000000000000000C1 /* ReverbMeterTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		1A00000000000000000000C6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		1A00000000000000000000AA /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -137,6 +199,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		1A00000000000000000000C4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		1A00000000000000000000A8 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -147,6 +216,51 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
+		1A00000000000000000000C8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = jp.example.reverbmeter.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ReverbMeter.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ReverbMeter";
+			};
+			name = Debug;
+		};
+		1A00000000000000000000C9 /* DevRelease */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = jp.example.reverbmeter.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ReverbMeter.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ReverbMeter";
+			};
+			name = DevRelease;
+		};
+		1A00000000000000000000CA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = jp.example.reverbmeter.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ReverbMeter.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ReverbMeter";
+			};
+			name = Release;
+		};
 		1A00000000000000000000AD /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -289,6 +403,16 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		1A00000000000000000000C7 /* Build configuration list for PBXNativeTarget "ReverbMeterTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1A00000000000000000000C8 /* Debug */,
+				1A00000000000000000000C9 /* DevRelease */,
+				1A00000000000000000000CA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		1A00000000000000000000AB /* Build configuration list for PBXProject "ReverbMeter" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
