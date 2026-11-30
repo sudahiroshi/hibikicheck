@@ -1,26 +1,65 @@
 import SwiftUI
 
-/// 起動直後の画面。
+/// 起動直後の画面（spec 6.0、8.2）。
 ///
-/// 段階 3 で spec 6.0 の画面フローに置き換える。いまは設定が読めていることの確認と、
-/// 開発者メニュー（`DEV_TOOLS` 有効時のみ、spec 15.2）への入口を置く。
+/// 新しい測定を始めるか、未完了のセッションの続きから再開するかを選ぶ。
 struct RootView: View {
-  let configProvider: any ConfigProvider
+  @State var model: AppModel
 
-  @State private var config: AppConfig?
+  /// 設定の取得元を指定して作る。
+  init(configProvider: any ConfigProvider) {
+    _model = State(initialValue: AppModel(configProvider: configProvider))
+  }
 
   var body: some View {
+    Group {
+      if let flow = model.flow {
+        MeasurementFlowView(model: flow) {
+          Task { await model.exitFlow() }
+        }
+      } else {
+        startScreen
+      }
+    }
+    .task { await model.load() }
+  }
+
+  private var startScreen: some View {
     NavigationStack {
       List {
         Section {
           Text("保育施設 残響時間測定")
-            .font(.title3)
-          Text("測定の画面は段階 3 で作ります。")
+            .font(.title3.bold())
+          Text("部屋の響きを測り、研究者へ送ります。")
             .font(.footnote)
             .foregroundStyle(.secondary)
         }
 
-        if let config {
+        if let unfinished = model.unfinished {
+          Section {
+            Button("続きから再開する") { model.resume() }
+            Button("破棄する", role: .destructive) {
+              Task { await model.discardUnfinished() }
+            }
+          } header: {
+            Text("途中のデータがあります")
+          } footer: {
+            Text(
+              "\(unfinished.session.facility.name.isEmpty ? "施設名なし" : unfinished.session.facility.name)"
+                + " / \(unfinished.progress.step.title)（\(unfinished.progress.step.progressText)）")
+          }
+        }
+
+        Section {
+          Button("測定を始める") { model.start(practice: false) }
+            .disabled(model.config == nil)
+          Button("練習モードで試す") { model.start(practice: true) }
+            .disabled(model.config == nil)
+        } footer: {
+          Text("練習モードではデータを保存も送信もしません。")
+        }
+
+        if let config = model.config {
           Section("設定") {
             LabeledContent("アプリのバージョン", value: BuildEnvironment.appVersion)
             LabeledContent("設定のバージョン", value: config.configVersion)
@@ -39,11 +78,14 @@ struct RootView: View {
         } else {
           ProgressView()
         }
+
+        if let errorMessage = model.errorMessage {
+          Section {
+            Text(errorMessage).foregroundStyle(.red).font(.footnote)
+          }
+        }
       }
       .navigationTitle("ReverbMeter")
-    }
-    .task {
-      config = await configProvider.refresh()
     }
   }
 }

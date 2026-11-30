@@ -17,6 +17,10 @@ struct ConfigParameters: Equatable, Sendable {
   var countdownSeconds: Int
   /// 音量テスト（spec 4.8）。
   var volumeTest: VolumeTestParameters
+  /// 部屋の寸法の入力範囲（spec 6.4）。
+  var roomInput: RoomInputLimits
+  /// 参加コードの形式（spec 7.1）。
+  var participationCode: ParticipationCodeRules
   /// 送信完了後に端末から音声を消すまでの日数（spec 8.1。todo.md 段階 8）。
   var audioRetentionDays: Int
 
@@ -26,6 +30,8 @@ struct ConfigParameters: Equatable, Sendable {
     noiseDurationS: Double = 30,
     countdownSeconds: Int = 10,
     volumeTest: VolumeTestParameters = VolumeTestParameters(),
+    roomInput: RoomInputLimits = RoomInputLimits(),
+    participationCode: ParticipationCodeRules = ParticipationCodeRules(),
     audioRetentionDays: Int = 7
   ) {
     self.measurement = measurement
@@ -33,6 +39,8 @@ struct ConfigParameters: Equatable, Sendable {
     self.noiseDurationS = noiseDurationS
     self.countdownSeconds = countdownSeconds
     self.volumeTest = volumeTest
+    self.roomInput = roomInput
+    self.participationCode = participationCode
     self.audioRetentionDays = audioRetentionDays
   }
 }
@@ -43,6 +51,8 @@ extension ConfigParameters: Codable {
     case noiseDurationS = "noise_duration_s"
     case countdownSeconds = "countdown_seconds"
     case volumeTest = "volume_test"
+    case roomInput = "room_input"
+    case participationCode = "participation_code"
     case audioRetentionDays = "audio_retention_days"
   }
 
@@ -60,6 +70,10 @@ extension ConfigParameters: Codable {
         ?? fallback.countdownSeconds,
       volumeTest: try container.decodeIfPresent(VolumeTestParameters.self, forKey: .volumeTest)
         ?? fallback.volumeTest,
+      roomInput: try container.decodeIfPresent(RoomInputLimits.self, forKey: .roomInput)
+        ?? fallback.roomInput,
+      participationCode: try container.decodeIfPresent(
+        ParticipationCodeRules.self, forKey: .participationCode) ?? fallback.participationCode,
       audioRetentionDays: try container.decodeIfPresent(Int.self, forKey: .audioRetentionDays)
         ?? fallback.audioRetentionDays
     )
@@ -72,6 +86,8 @@ extension ConfigParameters: Codable {
     try container.encode(noiseDurationS, forKey: .noiseDurationS)
     try container.encode(countdownSeconds, forKey: .countdownSeconds)
     try container.encode(volumeTest, forKey: .volumeTest)
+    try container.encode(roomInput, forKey: .roomInput)
+    try container.encode(participationCode, forKey: .participationCode)
     try container.encode(audioRetentionDays, forKey: .audioRetentionDays)
   }
 }

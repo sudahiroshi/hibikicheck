@@ -17,6 +17,8 @@ struct AppConfig: Equatable, Sendable {
   var contact: String?
   /// 測定・解析のパラメータ。
   var params: ConfigParameters
+  /// 画面に出す文面（spec 6.1）。指定した項目だけが差し替わる。
+  var texts: TextCatalog
 
   init(
     configVersion: String,
@@ -24,7 +26,8 @@ struct AppConfig: Equatable, Sendable {
     minAppVersion: String = "0.0.0",
     privacyPolicyURL: URL? = nil,
     contact: String? = nil,
-    params: ConfigParameters = ConfigParameters()
+    params: ConfigParameters = ConfigParameters(),
+    texts: TextCatalog = TextCatalog.default
   ) {
     self.configVersion = configVersion
     self.apiURL = apiURL
@@ -32,6 +35,7 @@ struct AppConfig: Equatable, Sendable {
     self.privacyPolicyURL = privacyPolicyURL
     self.contact = contact
     self.params = params
+    self.texts = texts
   }
 }
 
@@ -43,6 +47,7 @@ extension AppConfig: Codable {
     case privacyPolicyURL = "privacy_policy_url"
     case contact
     case params
+    case texts
   }
 
   init(from decoder: any Decoder) throws {
@@ -54,7 +59,9 @@ extension AppConfig: Codable {
       privacyPolicyURL: try container.optionalURL(.privacyPolicyURL),
       contact: try container.decodeIfPresent(String.self, forKey: .contact),
       params: try container.decodeIfPresent(ConfigParameters.self, forKey: .params)
-        ?? ConfigParameters()
+        ?? ConfigParameters(),
+      texts: try container.decodeIfPresent(TextCatalog.self, forKey: .texts)
+        ?? TextCatalog.default
     )
   }
 }
