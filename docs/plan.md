@@ -9,23 +9,23 @@
 ---
 
 ## 段階 0：プロジェクトの準備
-- [ ] リポジトリ構成を作成する（spec 3.1：`/docs`, `/ios`, `/ios/Packages/AcousticsCore`, `/server/apps-script`, `/tools`, `/analysis`）
-- [ ] 開発ルール（spec 16）を README または `/docs/coding-rules.md` にまとめ、以後のすべての段階で守る
-- [ ] `swift-format` の設定ファイルを置く
-- [ ] 主要な protocol の骨組みを定義する（`AudioIO`、`UploadClient`、`SessionStore`、`PeerLink`、`ConfigProvider`）（spec 16.1）
-- [ ] ビルド設定のフラグ `DEV_TOOLS` を用意する（Debug 構成と開発者向けスキームで有効、Release で無効）（spec 15.1）
-- [ ] `/tools` に Julia のプロジェクト（`Project.toml`）を作る（spec 16.2。Python は使わない）
-- [ ] `spec.md`, `plan.md`, `todo.md` を `/docs` に置く
-- [ ] Xcode プロジェクト（SwiftUI、アプリ名は仮に ReverbMeter、iOS 17 以上を仮定）を作成する
-- [ ] Swift パッケージ `AcousticsCore` を作成し、アプリから参照する（UI に依存しない、macOS でテスト可能）
-- [ ] 設定の仕組みを作る：同梱の既定設定 JSON、`CONFIG_URL` のビルド設定、パラメータの読み込み（spec 9.1）
-- [ ] Info.plist に権限の説明を追加する（spec 12）
-- [ ] `/server/apps-script` に clasp のプロジェクトひな形を作る
-- [ ] README に開発環境の構築手順を書く
+- [x] リポジトリ構成を作成する（spec 3.1：`/docs`, `/ios`, `/ios/Packages/AcousticsCore`, `/server/apps-script`, `/tools`, `/analysis`）
+- [x] 開発ルール（spec 16）を README または `/docs/coding-rules.md` にまとめ、以後のすべての段階で守る
+- [x] `swift-format` の設定ファイルを置く
+- [x] 主要な protocol の骨組みを定義する（`AudioIO`、`UploadClient`、`SessionStore`、`PeerLink`、`ConfigProvider`）（spec 16.1）
+- [x] ビルド設定のフラグ `DEV_TOOLS` を用意する（Debug 構成と開発者向けスキームで有効、Release で無効）（spec 15.1）
+- [x] `/tools` に Julia のプロジェクト（`Project.toml`）を作る（spec 16.2。Python は使わない）
+- [x] `spec.md`, `plan.md`, `todo.md` を `/docs` に置く
+- [x] Xcode プロジェクト（SwiftUI、アプリ名は仮に ReverbMeter、iOS 17 以上を仮定）を作成する
+- [x] Swift パッケージ `AcousticsCore` を作成し、アプリから参照する（UI に依存しない、macOS でテスト可能）
+- [x] 設定の仕組みを作る：同梱の既定設定 JSON、`CONFIG_URL` のビルド設定、パラメータの読み込み（spec 9.1）
+- [x] Info.plist に権限の説明を追加する（spec 12）
+- [x] `/server/apps-script` に clasp のプロジェクトひな形を作る
+- [x] README に開発環境の構築手順を書く
 
 **完了条件**
 - [ ] アプリが空の画面でビルド・起動できる
-- [ ] `AcousticsCore` のテストが macOS で実行できる
+- [x] `AcousticsCore` のテストが macOS で実行できる
 
 ---
 

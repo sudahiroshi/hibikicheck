@@ -372,3 +372,6 @@ iOSInjectionProject/
 **/xcshareddata/WorkspaceSettings.xcsettings
 
 # End of https://www.toptal.com/developers/gitignore/api/macos,visualstudiocode,swift,xcode,julia,node,ruby
+### Apps Script (clasp)
+# スクリプト ID を含むため共有しない。.clasp.json.example をコピーして作る。
+server/apps-script/.clasp.json
