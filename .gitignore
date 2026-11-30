@@ -375,3 +375,7 @@ iOSInjectionProject/
 ### Apps Script (clasp)
 # スクリプト ID を含むため共有しない。.clasp.json.example をコピーして作る。
 server/apps-script/.clasp.json
+
+### エディタの一時ファイル
+*.swp
+*.swo

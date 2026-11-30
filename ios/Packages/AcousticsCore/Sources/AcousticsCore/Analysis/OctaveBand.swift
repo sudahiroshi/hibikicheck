@@ -27,6 +27,7 @@ public struct OctaveBand: Hashable, Sendable, Comparable {
     lowerEdgeHz >= signal.startFrequencyHz && upperEdgeHz <= signal.endFrequencyHz
   }
 
+  /// 中心周波数の小さい順に並べる。
   public static func < (lhs: OctaveBand, rhs: OctaveBand) -> Bool {
     lhs.centerFrequencyHz < rhs.centerFrequencyHz
   }
