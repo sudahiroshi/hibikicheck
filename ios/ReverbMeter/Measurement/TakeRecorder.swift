@@ -19,44 +19,58 @@ struct TakeRecorder: Sendable {
   /// 1 テイクを測定し、録音とインパルス応答を保存して記録を作る。
   ///
   /// - Parameters:
-  ///   - position: 位置の記号（1台モードは `P1` など、2台モードは `M1S1` など）。
+  ///   - target: 測る組（1台モードは `P1` など、2台モードは `M1S1` など）。
   ///   - takeNumber: テイク番号（1 始まり）。再測定すると増える（spec 4.6）。
+  ///   - mountings: 位置の記号ごとの設置方法（spec 4.5）。
+  ///   - recorderVolume: 録音側のシステム音量（spec 7.3）。
+  ///   - playerVolume: 再生側のシステム音量（2台モードのみ。spec 4.8）。
   ///   - amplitudeDbfs: 音量テストで決めたデジタル振幅（spec 4.8）。
   func record(
     audioIO: any AudioIO,
     fileStore: any MeasurementFileStoring,
-    position: String,
+    target: MeasurementTarget,
     takeNumber: Int,
     mode: MeasurementMode,
-    mounting: MountingRecord,
-    systemVolume: Float,
+    mountings: [String: MountingRecord],
+    recorderVolume: Float,
+    playerVolume: Float?,
     amplitudeDbfs: Double
   ) async throws -> Outcome {
     var measurementParameters = parameters
     measurementParameters.signal.amplitudeDbfs = amplitudeDbfs
 
+    let recorderMounting =
+      mountings[target.recorder.label] ?? MountingRecord(method: .tripod)
     let runner = TakeRunner(
       parameters: measurementParameters, analysisOptions: analysisOptions)
     let take = try await runner.run(
-      audioIO: audioIO, mode: mode, mounting: mounting.method)
+      audioIO: audioIO, mode: mode, mounting: recorderMounting.method)
 
     let recordingName = MeasurementFileNames.recording(
-      position: position, takeNumber: takeNumber)
+      position: target.label, takeNumber: takeNumber)
     let impulseName = MeasurementFileNames.impulseResponse(
-      position: position, takeNumber: takeNumber)
+      position: target.label, takeNumber: takeNumber)
     try fileStore.writeRecording(
       take.recording.samples, sampleRateHz: take.recording.sampleRateHz, name: recordingName)
     try fileStore.writeImpulseResponses(take.analysis.impulseResponses, name: impulseName)
 
+    // 2台モードでは録音側と再生側の両方を記録する（spec 7.3）。
+    var mountingRecord = ["recorder": recorderMounting]
+    var volumeRecord = ["recorder": recorderVolume]
+    if let player = target.player {
+      mountingRecord["player"] = mountings[player.label] ?? MountingRecord(method: .tripod)
+      volumeRecord["player"] = playerVolume ?? 1.0
+    }
+
     let record = TakeRecordJSON(
       takeID: UUID(),
-      position: position,
+      position: target.label,
       takeNumber: takeNumber,
       adopted: true,
       recordingFile: recordingName,
       impulseResponseFile: impulseName,
-      mounting: [mountingKey(for: mode): mounting],
-      systemVolume: [mountingKey(for: mode): systemVolume],
+      mounting: mountingRecord,
+      systemVolume: volumeRecord,
       startedAt: take.recording.startedAt,
       directRemovalMs: take.analysis.directRemovalMs,
       qualityCheck: Self.qualityRecord(take.analysis.quality),
@@ -65,9 +79,6 @@ struct TakeRecorder: Sendable {
 
     return Outcome(record: record, take: take)
   }
-
-  /// 設置方法とシステム音量を記録するときのキー（spec 7.3）。
-  private func mountingKey(for mode: MeasurementMode) -> String { "recorder" }
 
   /// 品質チェックを記録の形にする（spec 7.3）。
   static func qualityRecord(_ result: QualityCheckResult) -> QualityCheckRecord {

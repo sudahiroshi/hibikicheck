@@ -10,10 +10,13 @@ struct MeasurementFlowView: View {
   /// 「続けて別の部屋を測定する」を選んだときに呼ぶ（spec 6.13）。
   let onMeasureAnotherRoom: () -> Void
 
+  @State private var isReconnectingPeer = false
+
   var body: some View {
     VStack(spacing: 0) {
       header
       Divider()
+      if showsPeerWarning { peerWarning }
       currentScreen
       Divider()
       footer
@@ -22,6 +25,30 @@ struct MeasurementFlowView: View {
     .onChange(of: model.isFinished) { _, finished in
       if finished { onExit() }
     }
+    .sheet(isPresented: $isReconnectingPeer) {
+      PeerConnectView(model: model) { isReconnectingPeer = false }
+    }
+  }
+
+  /// 2台モードで接続が切れていることを知らせるか（spec 4.9）。
+  private var showsPeerWarning: Bool {
+    model.session.conditions.mode == .dual && !model.isPeerConnected
+      && [.setup, .measurement].contains(model.step)
+  }
+
+  /// 接続が切れたときの案内。つなぎ直してから測り直す（spec 4.9）。
+  private var peerWarning: some View {
+    HStack {
+      Label("2台目とつながっていません", systemImage: "wifi.slash")
+        .font(.footnote)
+        .foregroundStyle(.orange)
+      Spacer()
+      Button("つなぎ直す") { isReconnectingPeer = true }
+        .font(.footnote)
+    }
+    .padding(.horizontal)
+    .padding(.vertical, 8)
+    .background(Color.orange.opacity(0.12))
   }
 
   private var header: some View {

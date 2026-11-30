@@ -17,19 +17,29 @@ struct MeasurementScreen: View {
 
   var body: some View {
     Form {
-      if let position = runner.currentPosition {
+      if let target = runner.currentTarget {
         Section {
-          Text(guidance(position).text).font(.callout)
+          Text(target.movementText(from: runner.previousTarget))
+            .font(.callout)
+            .fontWeight(.medium)
           Text(MountingGuidance.orientation)
             .font(.footnote)
             .foregroundStyle(.secondary)
-          MountingFormView(
-            label: position.label, role: position.role,
-            mounting: mountingBinding(for: position.label),
-            parameters: mountingParameters, isEditable: !runner.isBusy)
         } header: {
           Text(
-            "\(position.label)（\(runner.currentIndex + 1) / \(runner.positions.count) か所目）")
+            "\(target.label)（\(runner.currentIndex + 1) / \(runner.targets.count) か所目）")
+        }
+
+        ForEach([target.recorder, target.player].compactMap { $0 }) { position in
+          Section {
+            Text(guidance(position).text).font(.callout)
+            MountingFormView(
+              label: position.label, role: position.role,
+              mounting: mountingBinding(for: position.label),
+              parameters: mountingParameters, isEditable: !runner.isBusy)
+          } header: {
+            Text(positionHeader(position))
+          }
         }
       }
 
@@ -110,7 +120,14 @@ struct MeasurementScreen: View {
   }
 
   private var isLastPosition: Bool {
-    runner.currentIndex + 1 >= runner.positions.count
+    runner.currentIndex + 1 >= runner.targets.count
+  }
+
+  /// 位置ごとの見出し（2台モードはどちらの端末かが分かるようにする）。
+  private func positionHeader(_ position: MeasurementPosition) -> String {
+    guard runner.mode == .dual else { return "\(position.label) の設置" }
+    let role = position.role == .player ? "再生側" : "録音側"
+    return "\(role)（\(position.label)）の設置"
   }
 
   @ViewBuilder

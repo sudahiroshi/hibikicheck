@@ -12,18 +12,20 @@ struct SetupScreen: View {
 
   var body: some View {
     Form {
-      if let position = runner.positions.first {
-        Section {
-          Text(guidance(position).text).font(.callout)
-          Text(MountingGuidance.orientation)
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-          MountingFormView(
-            label: position.label, role: position.role,
-            mounting: mountingBinding(for: position.label),
-            parameters: mountingParameters, isEditable: !runner.isBusy)
-        } header: {
-          Text("最初の位置（\(position.label)）に置く")
+      if let target = runner.targets.first {
+        ForEach([target.recorder, target.player].compactMap { $0 }) { position in
+          Section {
+            Text(guidance(position).text).font(.callout)
+            Text(MountingGuidance.orientation)
+              .font(.footnote)
+              .foregroundStyle(.secondary)
+            MountingFormView(
+              label: position.label, role: position.role,
+              mounting: mountingBinding(for: position.label),
+              parameters: mountingParameters, isEditable: !runner.isBusy)
+          } header: {
+            Text(header(for: position))
+          }
         }
       }
 
@@ -84,6 +86,13 @@ struct SetupScreen: View {
     case .recordingNoise: ProgressView("暗騒音を測っています（話さず動かないでください）")
     default: EmptyView()
     }
+  }
+
+  /// 位置ごとの見出し（2台モードはどちらの端末かが分かるようにする）。
+  private func header(for position: MeasurementPosition) -> String {
+    guard runner.mode == .dual else { return "最初の位置（\(position.label)）に置く" }
+    let role = position.role == .player ? "再生側" : "録音側"
+    return "\(role)を \(position.label) に置く"
   }
 
   private func mountingBinding(for label: String) -> Binding<MountingRecord> {

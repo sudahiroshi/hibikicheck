@@ -13,7 +13,9 @@ struct RootView: View {
 
   var body: some View {
     Group {
-      if let flow = model.flow {
+      if let player = model.player {
+        PlayerView(model: player) { model.exitPlayer() }
+      } else if let flow = model.flow {
         MeasurementFlowView(model: flow) {
           Task { await model.exitFlow() }
         } onMeasureAnotherRoom: {
@@ -59,6 +61,14 @@ struct RootView: View {
             .disabled(model.config == nil)
         } footer: {
           Text("練習モードではデータを保存も送信もしません。")
+        }
+
+        Section {
+          Button("2台目（再生側）として参加する") {
+            Task { await model.startPlayer() }
+          }
+        } footer: {
+          Text("2台で測るとき、音を鳴らす側の端末でこちらを選びます。")
         }
 
         if let config = model.config {

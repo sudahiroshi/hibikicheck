@@ -14,6 +14,8 @@ final class AppModel {
   private(set) var unfinished: (session: Session, progress: SessionProgress)?
   /// 進行中の測定。`nil` なら開始画面を出す。
   private(set) var flow: MeasurementFlowModel?
+  /// 2台モードの再生側として参加しているとき、その進行（spec 4.9）。
+  private(set) var player: PlayerModel?
   /// 読み込みや保存の失敗。
   private(set) var errorMessage: String?
 
@@ -75,7 +77,10 @@ final class AppModel {
       practice: previous.practice)
     session.facility = previous.facility
     session.conditions.defaultMounting = previous.conditions.defaultMounting
+    // 部屋ごとに接続をやり直す（spec 4.9）。古い接続は片付ける。
+    let previousFlow = flow
     flow = makeFlow(session: session, step: .room)
+    Task { await previousFlow?.stopPeerSession() }
   }
 
   /// 未完了のセッションの続きから始める（spec 8.2）。
@@ -95,8 +100,27 @@ final class AppModel {
     await refreshUnfinished()
   }
 
+  /// 2台モードの再生側として参加する（spec 4.9）。
+  func startPlayer() async {
+    let information = await deviceInfoProvider.current()
+    let timeouts = config?.params.peer ?? PeerTimeouts()
+    let link = MultipeerLink(
+      role: .player, device: information, displayName: await deviceInfoProvider.displayName())
+    player = PlayerModel(
+      session: PeerSession(link: link, timeouts: timeouts),
+      playback: DeviceAudioPlayback(),
+      device: information)
+  }
+
+  /// 再生側の画面を閉じる。
+  func exitPlayer() {
+    player = nil
+  }
+
   /// 測定の画面を閉じる。
   func exitFlow() async {
+    // 2台モードの接続は画面を閉じるときに終える（spec 4.9）。
+    await flow?.stopPeerSession()
     flow = nil
     await refreshUnfinished()
   }

@@ -29,6 +29,10 @@ final class MeasurementFlowModel {
   private(set) var positionPlanner: PositionPlanner?
   /// 測定の進行（spec 4.6〜4.8）。位置が決まってから作る。
   private(set) var measurementRunner: MeasurementRunner?
+  /// 2台モードの接続（spec 4.9）。2台モードを選んでから作る。
+  private(set) var peerSession: PeerSession?
+  /// 接続の失敗を伝える文面。
+  private(set) var peerErrorMessage: String?
 
   /// 画面に出す文面。
   let texts: TextCatalog
@@ -41,6 +45,8 @@ final class MeasurementFlowModel {
   private let audioIOFactory: @Sendable () -> any AudioIO
   private let idleTimer: any IdleTimerControlling
   private let analysisOptions: TakeAnalysisOptions
+  private let peerSessionFactory:
+    @MainActor (PeerTimeouts, DeviceInformation, String) -> PeerSession
 
   /// 依存をすべて指定して作る。
   init(
@@ -54,6 +60,9 @@ final class MeasurementFlowModel {
     idleTimer: any IdleTimerControlling = SystemIdleTimer(),
     analysisOptions: TakeAnalysisOptions = TakeAnalysisOptions(
       retainsVerificationData: BuildEnvironment.isDevToolsEnabled),
+    peerSessionFactory:
+      @escaping @MainActor (PeerTimeouts, DeviceInformation, String) ->
+      PeerSession = MeasurementFlowModel.makeMultipeerSession,
     step: FlowStep = .overview
   ) {
     self.session = session
@@ -65,7 +74,18 @@ final class MeasurementFlowModel {
     self.audioIOFactory = audioIOFactory
     self.idleTimer = idleTimer
     self.analysisOptions = analysisOptions
+    self.peerSessionFactory = peerSessionFactory
     self.step = step
+  }
+
+  /// 実機で使う接続（spec 4.9）。
+  @MainActor
+  static func makeMultipeerSession(
+    timeouts: PeerTimeouts, device: DeviceInformation, displayName: String
+  ) -> PeerSession {
+    PeerSession(
+      link: MultipeerLink(role: .recorder, device: device, displayName: displayName),
+      timeouts: timeouts)
   }
 
   /// 練習モードか（spec 6.14）。
@@ -129,7 +149,7 @@ final class MeasurementFlowModel {
   /// 次の画面へ進む。入力が揃っていなければ何もしない。
   func proceed() async {
     guard canProceed else { return }
-    applySideEffects(leaving: step)
+    await applySideEffects(leaving: step)
     if let next = step.next {
       step = next
     } else {
@@ -145,7 +165,7 @@ final class MeasurementFlowModel {
   }
 
   /// 画面を離れるときに必要な更新。
-  private func applySideEffects(leaving step: FlowStep) {
+  private func applySideEffects(leaving step: FlowStep) async {
     switch step {
     case .room:
       // 部屋の容積から推奨モードを決める（spec 4.3、6.5）。
@@ -163,7 +183,7 @@ final class MeasurementFlowModel {
       preparePositionPlanner()
     case .positions:
       positionPlanner?.apply(to: &session)
-      prepareMeasurementRunner()
+      await prepareMeasurementRunner()
     case .measurement:
       measurementRunner?.apply(to: &session)
     case .conditions:
@@ -211,25 +231,95 @@ final class MeasurementFlowModel {
   /// 測定の進行を用意する（spec 6.9、6.10）。
   ///
   /// 練習モードでは端末に残さないよう、一時の場所へ保存する（spec 6.14）。
-  func prepareMeasurementRunner() {
+  func prepareMeasurementRunner() async {
     guard measurementRunner == nil, let planner = positionPlanner else { return }
+    // 2台モードでは必ず再生側に鳴らしてもらう。つながっていなければ測定が失敗し、
+    // 画面に「つなぎ直す」が出る（spec 4.9）。黙って1台で鳴らすことはしない。
+    if session.conditions.mode == .dual { await preparePeerSession() }
     let measurementStore: any SessionStore =
       session.practice
       ? FileSessionStore(
         rootDirectory: FileManager.default.temporaryDirectory
           .appendingPathComponent("practice-\(session.sessionID.uuidString)", isDirectory: true))
       : store
+    let mode = session.conditions.mode
+    let local = audioIOFactory()
+    // 2台モードでは再生を相手に任せる（spec 4.9）。
+    var audioIO: any AudioIO = local
+    var options = analysisOptions
+    if mode == .dual, let peerSession {
+      audioIO = PeerAudioIO(local: local, session: peerSession, timeouts: parameters.peer)
+      // 再生側が鳴らす系列にプリロールは入らない（spec 4.9）。
+      options.includesPreroll = false
+    }
     measurementRunner = MeasurementRunner(
-      positions: planner.positions,
-      mode: session.conditions.mode,
+      targets: MeasurementTarget.targets(for: mode, positions: planner.positions),
+      mode: mode,
       defaultMounting: session.conditions.defaultMounting,
-      audioIO: audioIOFactory(),
+      audioIO: audioIO,
+      localAudioIO: local,
       fileStore: MeasurementFileStore(sessionID: session.sessionID, store: measurementStore),
       parameters: parameters.measurement,
       config: parameters,
-      analysisOptions: analysisOptions,
+      analysisOptions: options,
       idleTimer: idleTimer,
-      configVersion: session.configVersion)
+      configVersion: session.configVersion,
+      peerSession: mode == .dual ? peerSession : nil)
+  }
+
+  // MARK: - 2台モードの接続（spec 4.9）
+
+  /// つながっているか。
+  var isPeerConnected: Bool { peerSession?.isConnected ?? false }
+
+  /// 接続を用意して探索を始める。すでに用意してあれば何もしない。
+  func preparePeerSession() async {
+    guard peerSession == nil else { return }
+    let device = await deviceInfoProvider.current()
+    let displayName = await deviceInfoProvider.displayName()
+    let created = peerSessionFactory(parameters.peer, device, displayName)
+    peerSession = created
+    do {
+      try await created.start()
+    } catch let error as PeerLinkError {
+      peerErrorMessage = error.message
+    } catch {
+      peerErrorMessage = "2台目を探せませんでした。(\(error))"
+    }
+  }
+
+  /// 相手に接続する。つながれば準備チェックの項目を確認済みにする（spec 6.6）。
+  func connectPeer(to peer: PeerDevice) async {
+    guard let peerSession else { return }
+    peerErrorMessage = nil
+    do {
+      try await peerSession.connect(to: peer)
+      applyConnectedPeer()
+    } catch let error as PeerLinkError {
+      peerErrorMessage = error.message
+    } catch {
+      peerErrorMessage = "2台目につなげませんでした。(\(error))"
+    }
+  }
+
+  /// 接続を終える（1台モードに切り替えた場合など）。
+  func stopPeerSession() async {
+    guard let peerSession else { return }
+    await peerSession.stop()
+    self.peerSession = nil
+    peerErrorMessage = nil
+  }
+
+  /// つながった相手を記録し、準備チェックに反映する。
+  private func applyConnectedPeer() {
+    guard let peer = peerSession?.connectedPeer else { return }
+    session.devices.player = PlayerDevice(
+      model: peer.model ?? peer.displayName, ios: peer.iosVersion ?? "")
+    if let index = session.checklists.phone.firstIndex(
+      where: { $0.key == Checklists.dualModePhoneItem.key })
+    {
+      session.checklists.phone[index].isChecked = true
+    }
   }
 
   /// 位置の案内（spec 4.4.3）。

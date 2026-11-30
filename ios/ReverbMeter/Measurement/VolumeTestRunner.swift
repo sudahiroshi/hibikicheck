@@ -10,6 +10,8 @@ struct VolumeTestRunner: Sendable {
   let parameters: MeasurementParameters
   /// 音量テストの判定値。
   let volumeTest: VolumeTestParameters
+  /// 鳴らす系列にプリロールを含めるか（2台モードの再生側は含まない。spec 4.9）。
+  var includesPreroll = true
 
   /// 音量テストの結果。
   struct Outcome: Equatable, Sendable {
@@ -49,10 +51,7 @@ struct VolumeTestRunner: Sendable {
   ///
   /// 音割れしていればデジタル振幅を下げて繰り返し、上限に達したら打ち切る。
   func run(audioIO: any AudioIO, fileStore: any MeasurementFileStoring) async throws -> Outcome {
-    let systemVolume = await audioIO.systemOutputVolume
     var advice: [Advice] = []
-    if systemVolume < 0.999 { advice.append(.raiseSystemVolume) }
-
     var amplitudeDbfs = parameters.signal.amplitudeDbfs
     var records: [VolumeTestRecord] = []
 
@@ -64,7 +63,8 @@ struct VolumeTestRunner: Sendable {
       let excitation = try ExcitationSignal(parameters: signal)
 
       let recording = try await audioIO.playAndRecord(
-        sequence: excitation.sequence(), tailS: Self.tailS)
+        PlaybackSequence(excitation: excitation, includesPreroll: includesPreroll),
+        tailS: Self.tailS)
       let name = MeasurementFileNames.volumeTest(attempt: attempt)
       try fileStore.writeRecording(
         recording.samples, sampleRateHz: recording.sampleRateHz, name: name)
@@ -85,6 +85,11 @@ struct VolumeTestRunner: Sendable {
       }
       break
     }
+
+    // システム音量は鳴らした後に読む。2台モードでは再生側の値が `ready` で届くため、
+    // 鳴らす前には分からない（spec 4.8）。
+    let systemVolume = await audioIO.systemOutputVolume
+    if systemVolume < 0.999 { advice.insert(.raiseSystemVolume, at: 0) }
 
     return Outcome(
       records: records, amplitudeDbfs: amplitudeDbfs, systemVolume: systemVolume, advice: advice)

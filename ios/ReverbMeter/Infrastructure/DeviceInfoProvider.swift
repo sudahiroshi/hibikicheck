@@ -15,6 +15,14 @@ struct DeviceInformation: Equatable, Sendable {
 protocol DeviceInfoProviding: Sendable {
   /// いまの端末の情報。
   func current() async -> DeviceInformation
+
+  /// 2台モードで相手の画面に出す名前（spec 4.9）。
+  func displayName() async -> String
+}
+
+extension DeviceInfoProviding {
+  /// 既定では端末の名前を使えないので、機種名で代用する。
+  func displayName() async -> String { await current().model }
 }
 
 /// 実機から取る実装。
@@ -30,6 +38,14 @@ struct SystemDeviceInfoProvider: DeviceInfoProviding {
         systemVersion: device.systemVersion,
         batteryLevel: level < 0 ? nil : level)
     }
+  }
+
+  /// 利用者が端末に付けた名前（例：「さくら組の iPhone」）。
+  ///
+  /// iOS 16 以降、権利がないと本当の名前は取れず機種名が返る。どちらでも相手を
+  /// 選ぶ手がかりになるのでそのまま使う。
+  func displayName() async -> String {
+    await MainActor.run { UIDevice.current.name }
   }
 
   /// 機種の識別子を `uname` から取る。

@@ -50,10 +50,10 @@ struct TakeRunner: Sendable {
   ) async throws -> TakeRecord {
     let device = try await audioIO.prepare()
     let excitation = try ExcitationSignal(parameters: parameters.signal)
-    let sequence = excitation.sequence(includesPreroll: analysisOptions.includesPreroll)
+    let sequence = PlaybackSequence(
+      excitation: excitation, includesPreroll: analysisOptions.includesPreroll)
 
-    let recording = try await audioIO.playAndRecord(
-      sequence: sequence, tailS: tailDurationS)
+    let recording = try await audioIO.playAndRecord(sequence, tailS: tailDurationS)
     guard !recording.samples.isEmpty else {
       throw AudioIOError.formatUnavailable(description: "録音が空です")
     }

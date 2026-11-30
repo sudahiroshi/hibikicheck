@@ -8,6 +8,7 @@ struct ConditionsScreen: View {
 
   @State private var temperatureText = ""
   @State private var humidityText = ""
+  @State private var isConnectingPeer = false
 
   var body: some View {
     Form {
@@ -46,6 +47,22 @@ struct ConditionsScreen: View {
         Text(recommendationText)
       }
 
+      if model.session.conditions.mode == .dual {
+        Section {
+          if model.isPeerConnected, let peer = model.peerSession?.connectedPeer {
+            Label("\(peer.displayName) につながっています", systemImage: "checkmark.circle")
+              .foregroundStyle(.green)
+          }
+          Button(model.isPeerConnected ? "接続を確認する" : "2台目に接続する") {
+            isConnectingPeer = true
+          }
+        } header: {
+          Text("2台の接続")
+        } footer: {
+          Text("2台目でアプリを開き、「2台目（再生側）として参加する」を選んでから接続します。")
+        }
+      }
+
       Section {
         Picker("設置方法", selection: $model.session.conditions.defaultMounting) {
           Text("三脚").tag(MountingMethod.tripod)
@@ -68,6 +85,13 @@ struct ConditionsScreen: View {
     }
     .onChange(of: humidityText) { _, value in
       model.session.conditions.humidityPct = Double(value.trimmed)
+    }
+    .onChange(of: model.session.conditions.mode) { _, mode in
+      // 1台モードに戻したら接続を終える（spec 4.9）。
+      if mode == .single { Task { await model.stopPeerSession() } }
+    }
+    .sheet(isPresented: $isConnectingPeer) {
+      PeerConnectView(model: model) { isConnectingPeer = false }
     }
   }
 

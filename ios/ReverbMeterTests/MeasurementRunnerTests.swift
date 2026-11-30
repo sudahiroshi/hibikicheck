@@ -47,7 +47,7 @@ struct MeasurementRunnerTests {
     }
 
     let runner = MeasurementRunner(
-      positions: positions,
+      targets: MeasurementTarget.targets(for: .single, positions: positions),
       mode: .single,
       defaultMounting: .tripod,
       audioIO: try makeAudioIO(parameters: parameters, peak: peak),
@@ -79,17 +79,17 @@ struct MeasurementRunnerTests {
     defer { try? FileManager.default.removeItem(at: directory) }
 
     runner.runVolumeTest()
-    try await wait(runner) { $0.volumeTest != nil || $0.stage.isFailed }
+    try await wait(runner) { ($0.volumeTest != nil && !$0.isBusy) || $0.stage.isFailed }
     #expect(runner.volumeTest != nil, "音量テストが終わらない（\(runner.stage)）")
 
     runner.recordBackgroundNoise()
-    try await wait(runner) { $0.noise != nil || $0.stage.isFailed }
+    try await wait(runner) { ($0.noise != nil && !$0.isBusy) || $0.stage.isFailed }
     #expect(runner.isSetupComplete)
 
     for index in 0..<2 {
       #expect(runner.currentIndex == index)
       runner.startTake()
-      try await wait(runner) { $0.stage == .takeFinished || $0.stage.isFailed }
+      try await wait(runner) { ($0.stage == .takeFinished && !$0.isBusy) || $0.stage.isFailed }
       #expect(runner.stage == .takeFinished, "\(index) 番目のテイクで止まった（\(runner.stage)）")
       runner.setUserReportedNoise(false)
       runner.acceptTake()
@@ -125,11 +125,11 @@ struct MeasurementRunnerTests {
     defer { try? FileManager.default.removeItem(at: directory) }
 
     runner.runVolumeTest()
-    try await wait(runner) { $0.volumeTest != nil || $0.stage.isFailed }
+    try await wait(runner) { ($0.volumeTest != nil && !$0.isBusy) || $0.stage.isFailed }
     runner.recordBackgroundNoise()
-    try await wait(runner) { $0.noise != nil || $0.stage.isFailed }
+    try await wait(runner) { ($0.noise != nil && !$0.isBusy) || $0.stage.isFailed }
     runner.startTake()
-    try await wait(runner) { $0.stage == .takeFinished || $0.stage.isFailed }
+    try await wait(runner) { ($0.stage == .takeFinished && !$0.isBusy) || $0.stage.isFailed }
     runner.setUserReportedNoise(false)
     runner.acceptTake()
 
@@ -165,9 +165,9 @@ struct MeasurementRunnerTests {
     defer { try? FileManager.default.removeItem(at: directory) }
 
     runner.runVolumeTest()
-    try await wait(runner) { $0.volumeTest != nil || $0.stage.isFailed }
+    try await wait(runner) { ($0.volumeTest != nil && !$0.isBusy) || $0.stage.isFailed }
     runner.startTake()
-    try await wait(runner) { $0.stage == .takeFinished || $0.stage.isFailed }
+    try await wait(runner) { ($0.stage == .takeFinished && !$0.isBusy) || $0.stage.isFailed }
     runner.setUserReportedNoise(true)
     #expect(runner.shouldSuggestRetake, "雑音ありと答えたら再測定を勧める")
 
@@ -191,7 +191,7 @@ struct MeasurementRunnerTests {
     defer { try? FileManager.default.removeItem(at: directory) }
 
     runner.runVolumeTest()
-    try await wait(runner) { $0.volumeTest != nil || $0.stage.isFailed }
+    try await wait(runner) { ($0.volumeTest != nil && !$0.isBusy) || $0.stage.isFailed }
 
     let outcome = try #require(runner.volumeTest)
     #expect(outcome.records.count == 3, "上限の 3 回まで試す")
@@ -207,7 +207,7 @@ struct MeasurementRunnerTests {
     defer { try? FileManager.default.removeItem(at: directory) }
 
     runner.runVolumeTest()
-    try await wait(runner) { $0.volumeTest != nil || $0.stage.isFailed }
+    try await wait(runner) { ($0.volumeTest != nil && !$0.isBusy) || $0.stage.isFailed }
 
     let outcome = try #require(runner.volumeTest)
     #expect(outcome.advice.contains(.speakerBlocked))
@@ -223,9 +223,9 @@ struct MeasurementRunnerTests {
       method: .furniture, heightM: nil, object: PlacementObject.adultDesk.rawValue,
       peopleInRoom: nil)
     runner.runVolumeTest()
-    try await wait(runner) { $0.volumeTest != nil || $0.stage.isFailed }
+    try await wait(runner) { ($0.volumeTest != nil && !$0.isBusy) || $0.stage.isFailed }
     runner.startTake()
-    try await wait(runner) { $0.stage == .takeFinished || $0.stage.isFailed }
+    try await wait(runner) { ($0.stage == .takeFinished && !$0.isBusy) || $0.stage.isFailed }
 
     let take = try #require(runner.takes.first)
     #expect(take.mounting["recorder"]?.method == .furniture)

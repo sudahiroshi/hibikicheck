@@ -1,9 +1,11 @@
+import AcousticsCore
 import Foundation
 
 /// 音声の入出力（spec 4.10、15.4、16.1）。
 ///
-/// 実装は段階 2 で作る。マイク入力の実装と、WAV ファイルを入力にする実装（spec 15.4）を
-/// 差し替えられるようにするため、測定の進行はこの protocol だけに依存させる。
+/// マイク入力の実装、WAV ファイルを入力にする実装（spec 15.4）、2台モードで再生だけを
+/// 相手の端末に任せる実装（spec 4.9）を差し替えられるようにするため、測定の進行は
+/// この protocol だけに依存させる。
 protocol AudioIO: Sendable {
   /// 録音・再生の準備（`AVAudioSession` の設定、入力の選択）を行う。
   func prepare() async throws -> AudioDeviceInfo
@@ -11,18 +13,76 @@ protocol AudioIO: Sendable {
   /// 再生系列を鳴らしながら録音する（spec 4.6）。
   ///
   /// - Parameters:
-  ///   - sequence: 再生する信号（プリロールを含む）。
+  ///   - sequence: 再生する信号。
   ///   - tailS: 再生終了後も録音を続ける長さ [s]。
-  func playAndRecord(sequence: [Float], tailS: Double) async throws -> RecordedAudio
+  func playAndRecord(_ sequence: PlaybackSequence, tailS: Double) async throws -> RecordedAudio
 
   /// 録音のみを行う（暗騒音の測定、spec 4.7）。
   func record(durationS: Double) async throws -> RecordedAudio
+
+  /// 録音を始め、止めるまで続ける（2台モード、spec 4.9）。
+  ///
+  /// 再生の終わりを相手の端末から知らされてから録音を止めるために使う。
+  func beginRecording() async throws -> any RecordingHandle
 
   /// システム音量（spec 4.8）。0.0〜1.0。
   var systemOutputVolume: Float { get async }
 
   /// 割り込みとルート変更の通知（spec 4.10）。受け取ったテイクは中止する。
   var events: AsyncStream<AudioIOEvent> { get }
+}
+
+/// 続いている録音を止めるための手（spec 4.9）。
+protocol RecordingHandle: Sendable {
+  /// 録音を止めて結果を返す。
+  func finish() async throws -> RecordedAudio
+}
+
+/// 再生する系列（spec 4.6、4.9）。
+///
+/// 2台モードでは再生側が信号パラメータから同じ系列を作り直すので、標本そのものは
+/// 端末間で送らない（spec 4.9）。そのため標本とパラメータの両方を持ち歩く。
+struct PlaybackSequence: Sendable {
+  /// 再生する標本（録音側が自分で鳴らす場合に使う）。
+  var samples: [Float]
+  /// 系列を作り直すためのパラメータ（2台モードで再生側へ送る）。
+  var signal: SignalParameters
+  /// プリロールを含むか（spec 4.9：再生側が鳴らす系列は含まない）。
+  var includesPreroll: Bool
+
+  /// 励振信号から作る。
+  init(excitation: ExcitationSignal, includesPreroll: Bool) {
+    self.samples = excitation.sequence(includesPreroll: includesPreroll)
+    self.signal = excitation.parameters
+    self.includesPreroll = includesPreroll
+  }
+
+  /// 各項目を指定して作る。
+  init(samples: [Float], signal: SignalParameters, includesPreroll: Bool) {
+    self.samples = samples
+    self.signal = signal
+    self.includesPreroll = includesPreroll
+  }
+
+  /// 再生に要する長さ [s]。
+  var durationS: Double {
+    guard signal.sampleRateHz > 0 else { return 0 }
+    return Double(samples.count) / signal.sampleRateHz
+  }
+}
+
+/// 2台モードの再生側の音声出力（spec 4.9、4.10）。
+///
+/// 再生側は録音しないので `AudioIO` とは別にする。音声データは保存も送信もしない。
+protocol AudioPlayback: Sendable {
+  /// 音声セッションを設定する。
+  func prepare() async throws
+
+  /// 系列を鳴らし、鳴り終わるまで待つ。
+  func play(_ sequence: PlaybackSequence) async throws
+
+  /// システム音量（spec 4.8：録音側へ報告する）。0.0〜1.0。
+  var systemOutputVolume: Float { get async }
 }
 
 /// 録音された信号。

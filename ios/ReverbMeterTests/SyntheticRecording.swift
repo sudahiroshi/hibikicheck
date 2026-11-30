@@ -14,11 +14,13 @@ enum SyntheticRecording {
   ///   - reverberationTimes: 帯域ごとの真の残響時間 [s]（中心周波数 => T60）。
   ///   - impulseResponseDurationS: 合成インパルス応答の長さ。
   ///   - peak: 録音の正規化後のピーク（音割れ判定に掛からない値にする）。
+  ///   - includesPreroll: 再生系列にプリロールを含めるか（2台モードは含まない。spec 4.9）。
   static func make(
     parameters: MeasurementParameters,
     reverberationTimes: [Double: Double],
     impulseResponseDurationS: Double = 2.0,
-    peak: Float = 0.3
+    peak: Float = 0.3,
+    includesPreroll: Bool = true
   ) throws -> (recording: [Float], excitation: ExcitationSignal) {
     let excitation = try ExcitationSignal(parameters: parameters.signal)
     let sampleRate = parameters.signal.sampleRateHz
@@ -34,7 +36,8 @@ enum SyntheticRecording {
       }
     }
 
-    var recording = try LinearConvolution.convolve(excitation.sequence(), impulseResponse)
+    var recording = try LinearConvolution.convolve(
+      excitation.sequence(includesPreroll: includesPreroll), impulseResponse)
     let measured = recording.reduce(Float(0)) { max($0, abs($1)) }
     if measured > 0 {
       let scale = peak / measured

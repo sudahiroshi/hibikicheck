@@ -47,8 +47,13 @@ final class FileAudioIO: AudioIO, @unchecked Sendable {
   }
 
   /// ファイルの中身をそのまま「録音」として返す。再生はしない。
-  func playAndRecord(sequence: [Float], tailS: Double) async throws -> RecordedAudio {
+  func playAndRecord(_ sequence: PlaybackSequence, tailS: Double) async throws -> RecordedAudio {
     try recorded()
+  }
+
+  /// ファイルの中身をそのまま「録音」として返す。
+  func beginRecording() async throws -> any RecordingHandle {
+    FileRecordingHandle(audio: try recorded())
   }
 
   /// 暗騒音の代わりに、先頭から指定した長さを返す。
@@ -71,4 +76,11 @@ final class FileAudioIO: AudioIO, @unchecked Sendable {
     return RecordedAudio(
       samples: signal.monoSamples, sampleRateHz: signal.sampleRateHz, startedAt: Date())
   }
+}
+
+/// ファイル入力の録音の手（止める操作は何もしない）。
+private struct FileRecordingHandle: RecordingHandle {
+  let audio: RecordedAudio
+
+  func finish() async throws -> RecordedAudio { audio }
 }

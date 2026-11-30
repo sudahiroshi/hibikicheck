@@ -37,13 +37,13 @@ final class MeasurementRunner {
 
   private(set) var stage: Stage = .idle
 
-  /// 測定する位置（1台モードは P1〜P4）。
-  let positions: [MeasurementPosition]
+  /// 測る順（1台モードは P1〜P4、2台モードは 4 組。spec 4.4.2）。
+  let targets: [MeasurementTarget]
   /// 測定モード。
   let mode: MeasurementMode
-  /// いま測定している位置の番号。
+  /// いま測定している組の番号。
   private(set) var currentIndex = 0
-  /// 位置ごとの設置方法（spec 4.5）。
+  /// 位置ごとの設置方法（spec 4.5）。記号（M1、S1、P1）で引く。
   var mountings: [String: MountingRecord] = [:]
   /// 位置ごとのテイク（再測定すると増える。以前のテイクも残す。spec 4.6）。
   private(set) var takes: [TakeRecordJSON] = []
@@ -58,6 +58,8 @@ final class MeasurementRunner {
   private(set) var volumeTest: VolumeTestRunner.Outcome?
   /// 暗騒音の記録（spec 4.7）。
   private(set) var noise: NoiseRecord?
+  /// 録音側のシステム音量（spec 7.3 の `system_volume.recorder`）。
+  private(set) var recorderVolume: Float = 1.0
   /// 端末の情報（spec 7.3）。
   private(set) var deviceInfo: AudioDeviceInfo?
   /// 検証データの書き出し先（`DEV_TOOLS` 有効時、spec 15.2）。
@@ -66,6 +68,9 @@ final class MeasurementRunner {
   private(set) var exportError: String?
 
   private let audioIO: any AudioIO
+  /// 自分の端末の音声入出力。2台モードでは `audioIO` が再生を相手に任せるので、
+  /// 自分のシステム音量を知るにはこちらを使う（spec 4.8）。
+  private let localAudioIO: any AudioIO
   private let fileStore: any MeasurementFileStoring
   private let parameters: MeasurementParameters
   private let config: ConfigParameters
@@ -78,43 +83,63 @@ final class MeasurementRunner {
 
   /// 依存をすべて指定して作る。
   init(
-    positions: [MeasurementPosition],
+    targets: [MeasurementTarget],
     mode: MeasurementMode,
     defaultMounting: MountingMethod,
     audioIO: any AudioIO,
+    localAudioIO: (any AudioIO)? = nil,
     fileStore: any MeasurementFileStoring,
     parameters: MeasurementParameters,
     config: ConfigParameters,
     analysisOptions: TakeAnalysisOptions,
     idleTimer: any IdleTimerControlling,
-    configVersion: String
+    configVersion: String,
+    peerSession: PeerSession? = nil
   ) {
-    self.positions = positions
+    self.targets = targets
     self.mode = mode
+    self.peerSession = peerSession
     self.audioIO = audioIO
+    self.localAudioIO = localAudioIO ?? audioIO
     self.fileStore = fileStore
     self.parameters = parameters
     self.config = config
     self.analysisOptions = analysisOptions
     self.idleTimer = idleTimer
     self.configVersion = configVersion
-    for position in positions {
+    for position in targets.flatMap({ [$0.recorder, $0.player].compactMap { $0 } }) {
+      guard mountings[position.label] == nil else { continue }
       // 位置の確認で「机の上に置ける」と答えた場合はそれを初期値にする（spec 4.4.3）。
       let method = position.mounting ?? defaultMounting
       mountings[position.label] = MountingRecord(method: method)
     }
   }
 
+  /// 2台モードの接続（spec 4.9）。接続が切れたら測定を中止する。
+  private let peerSession: PeerSession?
+
   // MARK: - 状態
 
-  /// いま測定している位置。
-  var currentPosition: MeasurementPosition? {
-    positions.indices.contains(currentIndex) ? positions[currentIndex] : nil
+  /// いま測定している組。
+  var currentTarget: MeasurementTarget? {
+    targets.indices.contains(currentIndex) ? targets[currentIndex] : nil
   }
 
+  /// 直前に測った組（端末をどちらへ移すかの案内に使う）。
+  var previousTarget: MeasurementTarget? {
+    targets.indices.contains(currentIndex - 1) ? targets[currentIndex - 1] : nil
+  }
+
+  /// いま測定している録音側の位置。
+  var currentPosition: MeasurementPosition? { currentTarget?.recorder }
+
   /// 測定中で、ほかの操作を受け付けない状態か（spec 12）。
+  ///
+  /// 状態だけでは足りない。処理の後片付け（自動ロックの戻しなど）が終わるまでは
+  /// 次の操作を受け付けないので、実行中の仕事が残っている間も「測定中」とする。
   var isBusy: Bool {
-    switch stage {
+    if task != nil { return true }
+    return switch stage {
     case .preparing, .volumeTesting, .recordingNoise, .countdown, .measuring, .analyzing: true
     case .idle, .ready, .takeFinished, .finished, .failed: false
     }
@@ -123,9 +148,9 @@ final class MeasurementRunner {
   /// 音量テストと暗騒音が終わっているか（spec 6.9）。
   var isSetupComplete: Bool { volumeTest != nil && noise != nil }
 
-  /// いまの位置で測ったテイクの数。
+  /// いまの組で測ったテイクの数。
   var takeCountForCurrentPosition: Int {
-    guard let label = currentPosition?.label else { return 0 }
+    guard let label = currentTarget?.label else { return 0 }
     return takes.filter { $0.position == label }.count
   }
 
@@ -142,8 +167,10 @@ final class MeasurementRunner {
     run(stage: .volumeTesting) { [self] in
       if deviceInfo == nil { deviceInfo = try await audioIO.prepare() }
       let runner = VolumeTestRunner(
-        parameters: parameters, volumeTest: config.volumeTest)
+        parameters: parameters, volumeTest: config.volumeTest,
+        includesPreroll: analysisOptions.includesPreroll)
       volumeTest = try await runner.run(audioIO: audioIO, fileStore: fileStore)
+      recorderVolume = await localAudioIO.systemOutputVolume
       stage = isSetupComplete ? .ready : .idle
     }
   }
@@ -159,9 +186,9 @@ final class MeasurementRunner {
     }
   }
 
-  /// いまの位置でテイクを 1 つ測る（spec 4.6）。
+  /// いまの組でテイクを 1 つ測る（spec 4.6）。
   func startTake() {
-    guard let position = currentPosition else { return }
+    guard let target = currentTarget else { return }
     userReportedNoise = nil
     exportedArchive = nil
     exportError = nil
@@ -178,17 +205,18 @@ final class MeasurementRunner {
 
       stage = .measuring
       let recorder = TakeRecorder(parameters: parameters, analysisOptions: analysisOptions)
-      let mounting = mountings[position.label] ?? MountingRecord(method: .tripod)
       let outcome = try await recorder.record(
-        audioIO: audioIO, fileStore: fileStore, position: position.label,
-        takeNumber: takeCountForCurrentPosition + 1, mode: mode, mounting: mounting,
-        systemVolume: volumeTest?.systemVolume ?? 1.0,
+        audioIO: audioIO, fileStore: fileStore, target: target,
+        takeNumber: takeCountForCurrentPosition + 1, mode: mode,
+        mountings: mountings,
+        recorderVolume: recorderVolume,
+        playerVolume: mode == .dual ? (volumeTest?.systemVolume ?? 1.0) : nil,
         amplitudeDbfs: volumeTest?.amplitudeDbfs ?? parameters.signal.amplitudeDbfs)
 
       try Task.checkCancellation()
       stage = .analyzing
       // 以前のテイクは残し、採用は最後のテイクにする（spec 4.6）。
-      for index in takes.indices where takes[index].position == position.label {
+      for index in takes.indices where takes[index].position == target.label {
         takes[index].adopted = false
       }
       takes.append(outcome.record)
@@ -213,9 +241,9 @@ final class MeasurementRunner {
     startTake()
   }
 
-  /// このテイクで確定し、次の位置へ進む。
+  /// このテイクで確定し、次の組へ進む。
   func acceptTake() {
-    if currentIndex + 1 < positions.count {
+    if currentIndex + 1 < targets.count {
       currentIndex += 1
       lastTake = nil
       lastRecord = nil
@@ -238,6 +266,10 @@ final class MeasurementRunner {
     session.takes = takes
     session.noise = noise
     session.volumeTest = volumeTest?.records ?? []
+    if mode == .dual, let peer = peerSession?.connectedPeer {
+      session.devices.player = PlayerDevice(
+        model: peer.model ?? peer.displayName, ios: peer.iosVersion ?? "")
+    }
     if let deviceInfo, let recorder = session.devices.recorder {
       session.devices.recorder = RecorderDevice(
         model: recorder.model, ios: recorder.ios,
@@ -306,6 +338,9 @@ final class MeasurementRunner {
         self?.stage = .failed(message: "測定を中止しました。")
       } catch let error as AudioIOError {
         self?.stage = .failed(message: SingleMeasurementMessages.message(for: error))
+      } catch let error as PeerLinkError {
+        // 接続が切れたテイクは中止して測り直す（spec 4.9）。
+        self?.stage = .failed(message: error.message)
       } catch {
         self?.stage = .failed(message: "測定できませんでした。(\(error))")
       }

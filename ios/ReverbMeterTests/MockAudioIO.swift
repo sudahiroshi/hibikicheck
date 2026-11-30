@@ -16,6 +16,8 @@ final class MockAudioIO: AudioIO, @unchecked Sendable {
   var recordError: AudioIOError?
   /// `playAndRecord` が受け取った再生系列。
   private(set) var playedSequence: [Float] = []
+  /// `playAndRecord` が受け取った系列にプリロールが含まれていたか。
+  private(set) var playedIncludesPreroll: Bool?
   /// `playAndRecord` が受け取った追加の録音長。
   private(set) var requestedTailS: Double?
   /// 録音にかける時間（カウントダウンや中止の確認に使う）。
@@ -38,8 +40,9 @@ final class MockAudioIO: AudioIO, @unchecked Sendable {
     return deviceInfo
   }
 
-  func playAndRecord(sequence: [Float], tailS: Double) async throws -> RecordedAudio {
-    playedSequence = sequence
+  func playAndRecord(_ sequence: PlaybackSequence, tailS: Double) async throws -> RecordedAudio {
+    playedSequence = sequence.samples
+    playedIncludesPreroll = sequence.includesPreroll
     requestedTailS = tailS
     if recordingDurationS > 0 {
       try? await Task.sleep(for: .seconds(recordingDurationS))
@@ -51,12 +54,28 @@ final class MockAudioIO: AudioIO, @unchecked Sendable {
   }
 
   func record(durationS: Double) async throws -> RecordedAudio {
-    try await playAndRecord(sequence: [], tailS: durationS)
+    try await playAndRecord(
+      PlaybackSequence(samples: [], signal: SignalParameters(), includesPreroll: false),
+      tailS: durationS)
+  }
+
+  func beginRecording() async throws -> any RecordingHandle {
+    if let recordError { throw recordError }
+    return MockRecordingHandle(
+      audio: RecordedAudio(
+        samples: recordedSamples, sampleRateHz: deviceInfo.sampleRateHz, startedAt: Date()))
   }
 
   var systemOutputVolume: Float {
     get async { 1.0 }
   }
+}
+
+/// テスト用の録音の手。
+struct MockRecordingHandle: RecordingHandle {
+  let audio: RecordedAudio
+
+  func finish() async throws -> RecordedAudio { audio }
 }
 
 /// テスト用の端末情報。

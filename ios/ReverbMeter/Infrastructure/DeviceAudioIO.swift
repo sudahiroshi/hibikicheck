@@ -1,4 +1,5 @@
 import AVFoundation
+import AcousticsCore
 import Foundation
 
 /// 実機の音声入出力（spec 4.10）。
@@ -44,12 +45,19 @@ final class DeviceAudioIO: AudioIO, @unchecked Sendable {
     return info
   }
 
-  func playAndRecord(sequence: [Float], tailS: Double) async throws -> RecordedAudio {
-    try await capture(playing: sequence, extraDurationS: tailS)
+  func playAndRecord(_ sequence: PlaybackSequence, tailS: Double) async throws -> RecordedAudio {
+    try await capture(playing: sequence.samples, extraDurationS: tailS)
   }
 
   func record(durationS: Double) async throws -> RecordedAudio {
     try await capture(playing: nil, extraDurationS: durationS)
+  }
+
+  func beginRecording() async throws -> any RecordingHandle {
+    // 2台モードでは再生の終わりを相手から知らされてから止めるので、長さを決めずに録る
+    // （spec 4.9）。上限は、系列が長引いても足りるだけの余裕を取る。
+    let capture = try startCapture(playing: nil, maximumDurationS: Self.maximumRecordingS)
+    return DeviceRecordingHandle(audioIO: self, capture: capture)
   }
 
   var systemOutputVolume: Float {
@@ -58,9 +66,37 @@ final class DeviceAudioIO: AudioIO, @unchecked Sendable {
 
   // MARK: - 録音
 
+  /// 長さを決めずに録るときの上限 [s]（spec 4.9 の 2台モード）。
+  ///
+  /// 系列（約 22 s）に、接続のやり取りと再生の遅れ、終了後の録音を足しても収まる長さ。
+  private static let maximumRecordingS = 120.0
+
   /// 再生（あれば）と録音を行う。
   private func capture(playing sequence: [Float]?, extraDurationS: Double) async throws
     -> RecordedAudio
+  {
+    let sampleRate = configurator.sampleRateHz
+    let playbackDuration = sequence.map { Double($0.count) / sampleRate } ?? 0
+    let totalDuration = playbackDuration + extraDurationS
+    let capture = try startCapture(playing: sequence, maximumDurationS: totalDuration)
+
+    do {
+      try await Task.sleep(for: .seconds(totalDuration))
+    } catch is CancellationError {
+      _ = finishCapture(capture)
+      throw CancellationError()
+    } catch {
+      _ = finishCapture(capture)
+      throw AudioIOError.interrupted
+    }
+
+    return finishCapture(capture)
+  }
+
+  /// 録音（と、あれば再生）を始める。
+  ///
+  /// - Parameter maximumDurationS: これを超えて録らない長さ [s]。入れ物の大きさを決める。
+  private func startCapture(playing sequence: [Float]?, maximumDurationS: Double) throws -> Capture
   {
     guard deviceInfo != nil else {
       throw AudioIOError.formatUnavailable(description: "prepare() を先に呼んでください")
@@ -73,11 +109,8 @@ final class DeviceAudioIO: AudioIO, @unchecked Sendable {
         description: "入力が \(Int(inputFormat.sampleRate)) Hz です（\(Int(sampleRate)) Hz が必要）")
     }
 
-    let playbackDuration = sequence.map { Double($0.count) / sampleRate } ?? 0
-    let totalDuration = playbackDuration + extraDurationS
     // 想定より長く録れてもよいように少し余裕を持たせる。
-    let capacity = Int((totalDuration + 1.0) * sampleRate)
-    let buffer = RecordingBuffer(capacity: capacity)
+    let buffer = RecordingBuffer(capacity: Int((maximumDurationS + 1.0) * sampleRate))
 
     if let sequence {
       try attachPlayer(sequence: sequence, sampleRate: sampleRate)
@@ -86,32 +119,44 @@ final class DeviceAudioIO: AudioIO, @unchecked Sendable {
     inputNode.installTap(onBus: 0, bufferSize: 4_096, format: inputFormat) { pcmBuffer, _ in
       buffer.append(pcmBuffer)
     }
-    defer {
-      inputNode.removeTap(onBus: 0)
-      if engine.isRunning { engine.stop() }
-    }
 
     engine.prepare()
     do {
       try engine.start()
     } catch {
+      inputNode.removeTap(onBus: 0)
       throw AudioIOError.formatUnavailable(description: "音声エンジンを開始できません: \(error)")
     }
     let startedAt = Date()
     if sequence != nil { player.play() }
 
-    do {
-      try await Task.sleep(for: .seconds(totalDuration))
-    } catch {
-      throw AudioIOError.interrupted
-    }
+    return Capture(
+      buffer: buffer, startedAt: startedAt, sampleRateHz: sampleRate, isPlaying: sequence != nil)
+  }
 
-    if sequence != nil { player.stop() }
-    engine.stop()
-    inputNode.removeTap(onBus: 0)
-
+  /// 録音を止めて結果を返す。二重に呼んでも安全。
+  fileprivate func finishCapture(_ capture: Capture) -> RecordedAudio {
+    if capture.isPlaying, player.isPlaying { player.stop() }
+    if engine.isRunning { engine.stop() }
+    engine.inputNode.removeTap(onBus: 0)
     return RecordedAudio(
-      samples: buffer.samples(), sampleRateHz: sampleRate, startedAt: startedAt)
+      samples: capture.buffer.samples(), sampleRateHz: capture.sampleRateHz,
+      startedAt: capture.startedAt)
+  }
+
+  /// 進行中の録音。
+  fileprivate final class Capture: @unchecked Sendable {
+    let buffer: RecordingBuffer
+    let startedAt: Date
+    let sampleRateHz: Double
+    let isPlaying: Bool
+
+    init(buffer: RecordingBuffer, startedAt: Date, sampleRateHz: Double, isPlaying: Bool) {
+      self.buffer = buffer
+      self.startedAt = startedAt
+      self.sampleRateHz = sampleRateHz
+      self.isPlaying = isPlaying
+    }
   }
 
   /// 再生ノードを用意し、再生系列を積む。
@@ -213,5 +258,15 @@ private final class RecordingBuffer: @unchecked Sendable {
   /// 書き込まれたサンプル。エンジンを止めた後に呼ぶ。
   func samples() -> [Float] {
     Array(UnsafeBufferPointer(start: storage, count: written))
+  }
+}
+
+/// 続いている録音を止める手（spec 4.9）。
+private struct DeviceRecordingHandle: RecordingHandle {
+  let audioIO: DeviceAudioIO
+  let capture: DeviceAudioIO.Capture
+
+  func finish() async throws -> RecordedAudio {
+    audioIO.finishCapture(capture)
   }
 }

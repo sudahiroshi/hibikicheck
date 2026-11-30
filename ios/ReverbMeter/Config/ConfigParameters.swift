@@ -25,6 +25,8 @@ struct ConfigParameters: Equatable, Sendable {
   var positioning: PositioningParameters
   /// 設置方法の案内（spec 4.5）。
   var mounting: MountingParameters
+  /// 2台モードの待ち時間（spec 4.9）。
+  var peer: PeerTimeouts
   /// 送信完了後に端末から音声を消すまでの日数（spec 8.1。todo.md 段階 8）。
   var audioRetentionDays: Int
 
@@ -38,6 +40,7 @@ struct ConfigParameters: Equatable, Sendable {
     participationCode: ParticipationCodeRules = ParticipationCodeRules(),
     positioning: PositioningParameters = PositioningParameters(),
     mounting: MountingParameters = MountingParameters(),
+    peer: PeerTimeouts = PeerTimeouts(),
     audioRetentionDays: Int = 7
   ) {
     self.measurement = measurement
@@ -49,6 +52,7 @@ struct ConfigParameters: Equatable, Sendable {
     self.participationCode = participationCode
     self.positioning = positioning
     self.mounting = mounting
+    self.peer = peer
     self.audioRetentionDays = audioRetentionDays
   }
 }
@@ -63,6 +67,7 @@ extension ConfigParameters: Codable {
     case participationCode = "participation_code"
     case positioning
     case mounting
+    case peer
     case audioRetentionDays = "audio_retention_days"
   }
 
@@ -88,6 +93,7 @@ extension ConfigParameters: Codable {
         ?? fallback.positioning,
       mounting: try container.decodeIfPresent(MountingParameters.self, forKey: .mounting)
         ?? fallback.mounting,
+      peer: try container.decodeIfPresent(PeerTimeouts.self, forKey: .peer) ?? fallback.peer,
       audioRetentionDays: try container.decodeIfPresent(Int.self, forKey: .audioRetentionDays)
         ?? fallback.audioRetentionDays
     )
@@ -104,6 +110,7 @@ extension ConfigParameters: Codable {
     try container.encode(participationCode, forKey: .participationCode)
     try container.encode(positioning, forKey: .positioning)
     try container.encode(mounting, forKey: .mounting)
+    try container.encode(peer, forKey: .peer)
     try container.encode(audioRetentionDays, forKey: .audioRetentionDays)
   }
 }
