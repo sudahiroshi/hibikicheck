@@ -525,12 +525,13 @@ x_inv(t') = x(T − t') · exp(−t'/L),  0 ≤ t' < T
 | action | 入力 | 出力 |
 |---|---|---|
 | `verifyCode` | `code` | `status`、`valid`（真偽）、`facility_name`（登録済みの場合） |
-| `uploadFile` | `code`, `session_id`, `upload_id`, `file_name`, `sha256`, `size`, `content_type`, `data_base64` | `status`, `file_id` |
+| `uploadFile` | `code`, `session_id`, `room_id`, `room_name`, `upload_id`, `file_name`, `sha256`, `size`, `content_type`, `data_base64` | `status`, `file_id` |
 | `uploadSession` | `code`, `session_id`, `upload_id`, `files`（送信済みファイル名の一覧）, `metadata`（7.3節） | `status`, `complete`（全ファイル受信済みか） |
 | `requestDeletion` | `code`, `request_id`, `scope`（`session` / `facility`）, `session_ids`, `reason`（任意） | `status`, `received_at` |
-| `getDeletionStatus` | `code`, `request_ids` | `status`, 各依頼の状態（受付済み / 対応済み） |
+| `getDeletionStatus` | `code`, `request_ids` | `status`, `statuses`（`request_id` ごとに `received` / `handled`） |
 
 - 1回のリクエストの上限：ファイル 10 MB（Base64 前）。超える場合はエラー（通常の測定では超えない）。
+- `room_id` と `room_name` は保存先フォルダ（10.3節）を決めるために `uploadFile` にも載せる。`session.json` は最後に送るため、ファイルの保存時にはまだ届いていない。
 
 ---
 

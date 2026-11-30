@@ -154,15 +154,15 @@
 ---
 
 ## 段階 7：受信サーバー（Apps Script）
-- [ ] ルーター（`doPost` で `action` を振り分け、JSON 応答）（spec 9.3）
-- [ ] 参加コードの照合（参加コードシート）
-- [ ] `verifyCode`
-- [ ] `uploadFile`（Base64 デコード、SHA-256 照合、重複判定、フォルダ作成と保存）
-- [ ] `uploadSession`（session.json 保存、セッションシート更新、完了判定）
-- [ ] `requestDeletion`、`getDeletionStatus`
-- [ ] `LockService` による排他制御、ログシートへの記録
-- [ ] スプレッドシートの初期化スクリプト（シートと列見出しの作成）
-- [ ] テスト（spec 13.3）と、手順書（デプロイ、スクリプトプロパティの設定）
+- [x] ルーター（`doPost` で `action` を振り分け、JSON 応答）（spec 9.3）
+- [x] 参加コードの照合（参加コードシート）
+- [x] `verifyCode`
+- [x] `uploadFile`（Base64 デコード、SHA-256 照合、重複判定、フォルダ作成と保存）
+- [x] `uploadSession`（session.json 保存、セッションシート更新、完了判定）
+- [x] `requestDeletion`、`getDeletionStatus`
+- [x] `LockService` による排他制御、ログシートへの記録
+- [x] スプレッドシートの初期化スクリプト（シートと列見出しの作成）
+- [x] テスト（spec 13.3）と、手順書（デプロイ、スクリプトプロパティの設定）
 
 **完了条件**
 - [ ] テスト用の共有ドライブにファイルと台帳が正しく記録される
