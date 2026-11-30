@@ -72,7 +72,9 @@ public enum VerificationBundleBuilder {
     // 実際に再生した系列と逆フィルタ。
     try addWave(
       "excitation.wav",
-      MultichannelSignal(mono: excitation.sequence(), sampleRateHz: sampleRate), format: .float32)
+      MultichannelSignal(
+        mono: excitation.sequence(includesPreroll: takeAnalysis.options.includesPreroll),
+        sampleRateHz: sampleRate), format: .float32)
     try addWave(
       "inverse_filter.wav",
       MultichannelSignal(mono: excitation.inverseFilter, sampleRateHz: sampleRate),

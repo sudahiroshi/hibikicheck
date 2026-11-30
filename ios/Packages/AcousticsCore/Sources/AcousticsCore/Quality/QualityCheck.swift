@@ -80,14 +80,14 @@ public enum QualityChecker {
     var decayRange: [OctaveBand: Double] = [:]
     var insufficient: [OctaveBand] = []
     for analysis in bands where analysis.isExcited {
+      // 判定の対象は spec 5.5 が指定する帯域だけ。ほかの帯域は値を記録するに留める。
+      let isChecked = parameters.decayRangeBandsHz.contains(analysis.band.centerFrequencyHz)
       guard let curve = analysis.decayCurve else {
-        insufficient.append(analysis.band)
+        if isChecked { insufficient.append(analysis.band) }
         continue
       }
       decayRange[analysis.band] = curve.usableRangeDb
-      if parameters.decayRangeBandsHz.contains(analysis.band.centerFrequencyHz),
-        curve.usableRangeDb < parameters.decayRangeDb
-      {
+      if isChecked, curve.usableRangeDb < parameters.decayRangeDb {
         insufficient.append(analysis.band)
       }
     }

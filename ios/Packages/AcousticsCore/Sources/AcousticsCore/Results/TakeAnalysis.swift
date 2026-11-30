@@ -18,6 +18,8 @@ public struct TakeAnalysis: Sendable {
   public let directRemovalMs: Double?
   /// 検証用に残した中間データ（`DEV_TOOLS` 有効時のみ。spec 15.3）。
   public let verification: TakeVerificationData?
+  /// 解析に使った指定。検証データの組み立てで再生系列を復元するために残す。
+  public let options: TakeAnalysisOptions
 
   /// 各要素を指定して作る。
   public init(
@@ -28,7 +30,8 @@ public struct TakeAnalysis: Sendable {
     perSweepT20: [[OctaveBand: Double]],
     quality: QualityCheckResult,
     directRemovalMs: Double?,
-    verification: TakeVerificationData?
+    verification: TakeVerificationData?,
+    options: TakeAnalysisOptions = TakeAnalysisOptions()
   ) {
     self.mode = mode
     self.mounting = mounting
@@ -38,6 +41,7 @@ public struct TakeAnalysis: Sendable {
     self.quality = quality
     self.directRemovalMs = directRemovalMs
     self.verification = verification
+    self.options = options
   }
 
   /// 帯域ごとの指標の値（励振されていない帯域は `nil`）。
@@ -148,13 +152,15 @@ public enum TakeAnalyzer {
         spectralImpulseResponses: spectralSet,
         methodComparison: MethodComparator.compare(
           reference: bands, other: spectralBands,
-          referenceResponse: set.average, otherResponse: spectralSet.average,
+          // spec 15.5 は「時刻ゼロ以降の波形の差」なので、ピークより前は含めない。
+          referenceResponse: Array(set.average[set.peakOffset...]),
+          otherResponse: Array(spectralSet.average[spectralSet.peakOffset...]),
           tolerancePct: parameters.analysis.methodComparisonTolerancePct))
     }
 
     return TakeAnalysis(
       mode: mode, mounting: mounting, impulseResponses: set, bands: bands,
       perSweepT20: perSweepT20, quality: quality, directRemovalMs: directRemovalMs,
-      verification: verification)
+      verification: verification, options: options)
   }
 }
