@@ -63,6 +63,12 @@ struct MeasurementFlowView: View {
         note: model.isBatteryLow ? "充電が 20% を切っています。充電してから測定してください。" : nil)
     case .roomChecklist:
       ChecklistScreen(model: model, items: $model.session.checklists.room, note: nil)
+    case .positions:
+      if let planner = model.positionPlanner {
+        PositionsScreen(planner: planner)
+      } else {
+        ProgressView()
+      }
     default:
       PlaceholderScreen(step: model.step)
     }

@@ -25,6 +25,8 @@ final class MeasurementFlowModel {
   private(set) var saveError: String?
   /// 最後の画面まで進んだか。
   private(set) var isFinished = false
+  /// 測定位置の確認（spec 4.4）。部屋と測定モードが決まってから作る。
+  private(set) var positionPlanner: PositionPlanner?
 
   /// 画面に出す文面。
   let texts: TextCatalog
@@ -92,7 +94,10 @@ final class MeasurementFlowModel {
       Checklists.isComplete(session.checklists.phone)
     case .roomChecklist:
       Checklists.isComplete(session.checklists.room)
-    case .positions, .setup, .measurement, .postCheck, .results, .upload:
+    case .positions:
+      // すべての位置に回答があり、「測定できない」が残っていないこと（spec 4.4.3）。
+      positionPlanner?.isConfirmed ?? false
+    case .setup, .measurement, .postCheck, .results, .upload:
       true
     }
   }
@@ -129,6 +134,11 @@ final class MeasurementFlowModel {
         session.conditions.mode = recommended
       }
       session.conditions.modeRecommended = recommended
+    case .roomChecklist:
+      // 部屋と測定モードが決まったので、測定位置を用意する（spec 4.4.2）。
+      preparePositionPlanner()
+    case .positions:
+      positionPlanner?.apply(to: &session)
     case .conditions:
       // 2台モードでは iPhone の準備チェックに項目が増える（spec 6.6）。
       // 戻ってきた場合に確認済みの印が消えないよう、既にある項目の状態は引き継ぐ。
@@ -156,6 +166,19 @@ final class MeasurementFlowModel {
     } catch {
       saveError = "保存できませんでした。(\(error))"
     }
+  }
+
+  /// 測定位置を用意する（spec 4.4.2）。
+  ///
+  /// 部屋や測定モードを変えて戻ってきた場合は作り直す。
+  func preparePositionPlanner() {
+    if let existing = positionPlanner, existing.room == session.room,
+      existing.mode == session.conditions.mode
+    {
+      return
+    }
+    positionPlanner = PositionPlanner(
+      room: session.room, mode: session.conditions.mode, parameters: parameters.positioning)
   }
 
   // MARK: - 入力の検証（spec 6.4）

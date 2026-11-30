@@ -21,6 +21,8 @@ struct ConfigParameters: Equatable, Sendable {
   var roomInput: RoomInputLimits
   /// 参加コードの形式（spec 7.1）。
   var participationCode: ParticipationCodeRules
+  /// 測定位置の提示（spec 4.4）。
+  var positioning: PositioningParameters
   /// 送信完了後に端末から音声を消すまでの日数（spec 8.1。todo.md 段階 8）。
   var audioRetentionDays: Int
 
@@ -32,6 +34,7 @@ struct ConfigParameters: Equatable, Sendable {
     volumeTest: VolumeTestParameters = VolumeTestParameters(),
     roomInput: RoomInputLimits = RoomInputLimits(),
     participationCode: ParticipationCodeRules = ParticipationCodeRules(),
+    positioning: PositioningParameters = PositioningParameters(),
     audioRetentionDays: Int = 7
   ) {
     self.measurement = measurement
@@ -41,6 +44,7 @@ struct ConfigParameters: Equatable, Sendable {
     self.volumeTest = volumeTest
     self.roomInput = roomInput
     self.participationCode = participationCode
+    self.positioning = positioning
     self.audioRetentionDays = audioRetentionDays
   }
 }
@@ -53,6 +57,7 @@ extension ConfigParameters: Codable {
     case volumeTest = "volume_test"
     case roomInput = "room_input"
     case participationCode = "participation_code"
+    case positioning
     case audioRetentionDays = "audio_retention_days"
   }
 
@@ -74,6 +79,8 @@ extension ConfigParameters: Codable {
         ?? fallback.roomInput,
       participationCode: try container.decodeIfPresent(
         ParticipationCodeRules.self, forKey: .participationCode) ?? fallback.participationCode,
+      positioning: try container.decodeIfPresent(PositioningParameters.self, forKey: .positioning)
+        ?? fallback.positioning,
       audioRetentionDays: try container.decodeIfPresent(Int.self, forKey: .audioRetentionDays)
         ?? fallback.audioRetentionDays
     )
@@ -88,6 +95,7 @@ extension ConfigParameters: Codable {
     try container.encode(volumeTest, forKey: .volumeTest)
     try container.encode(roomInput, forKey: .roomInput)
     try container.encode(participationCode, forKey: .participationCode)
+    try container.encode(positioning, forKey: .positioning)
     try container.encode(audioRetentionDays, forKey: .audioRetentionDays)
   }
 }
