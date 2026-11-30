@@ -105,11 +105,14 @@ struct InitialPositionRatio: Equatable, Sendable, Codable {
   /// spec 4.4.2 の初期値。
   ///
   /// 2台モードの組は M1S1, M1S2, M2S2, M2S1 の順（録音側の移動が最小になる）。
+  ///
+  /// この 4 つは、spec 4.4.4 の制約（壁からの距離、対称性、2台モードの d_min）を
+  /// 保育室として想定される大きさの部屋で満たすように選ばれている。
   static let specified: [InitialPositionRatio] = [
     InitialPositionRatio(label: "M1", role: .recorder, fx: 0.29, fy: 0.62),
     InitialPositionRatio(label: "M2", role: .recorder, fx: 0.71, fy: 0.29),
     InitialPositionRatio(label: "S1", role: .player, fx: 0.62, fy: 0.79),
-    InitialPositionRatio(label: "S2", role: .player, fx: 0.41, fy: 0.21),
+    InitialPositionRatio(label: "S2", role: .player, fx: 0.44, fy: 0.41),
   ]
 }
 

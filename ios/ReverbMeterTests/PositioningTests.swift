@@ -54,8 +54,8 @@ struct InitialPositionsTests {
     #expect(positions[1].fy == 0.29)
     #expect(positions[2].fx == 0.62)
     #expect(positions[2].fy == 0.79)
-    #expect(positions[3].fx == 0.41)
-    #expect(positions[3].fy == 0.21)
+    #expect(positions[3].fx == 0.44)
+    #expect(positions[3].fy == 0.41)
   }
 
   @Test("1台モードは P1 = M1、P2 = M2、P3 = S1、P4 = S2（spec 4.4.2）")
@@ -637,19 +637,33 @@ struct InitialPositionViolationTests {
     #expect(m1.violations.isEmpty)
   }
 
-  @Test("狭い部屋で反対の役割に近い位置に注意を出す（spec 4.4.4 の制約 4）")
+  @Test("現実的な部屋では反対の役割との距離も満たす（spec 4.4.2、4.4.4 の制約 4）")
+  func keepsOppositeRoleDistanceInTypicalRooms() {
+    for room in TestRooms.all {
+      let planner = PositionPlanner(
+        room: room, mode: .dual, parameters: PositioningParameters())
+      let flagged = planner.positions.filter { $0.violations.contains(.oppositeRoleDistance) }
+      #expect(flagged.isEmpty, "\(room.name) で \(flagged.map(\.label)) に注意が出ている")
+    }
+  }
+
+  @Test("反対の役割に近すぎれば注意を出す（spec 4.4.4 の制約 4）")
   func warnsWhenTooCloseToOppositeRole() {
+    // d_min を部屋より大きくすると、どの位置も条件を満たさなくなる。
+    var parameters = PositioningParameters()
+    parameters.assumedReverberationTimeS = 0.01
     let planner = PositionPlanner(
-      room: TestRooms.narrow(), mode: .dual, parameters: PositioningParameters())
-    // V = 36 m³ なので d_min = 0.92 m。M2 と S2 は 0.87 m しか離れていない。
+      room: TestRooms.standard(), mode: .dual, parameters: parameters)
     let flagged = planner.positions.filter { $0.violations.contains(.oppositeRoleDistance) }
-    #expect(flagged.map(\.label).sorted() == ["M2", "S2"])
+    #expect(flagged.count == 4)
   }
 
   @Test("1台モードでは反対の役割の制約を見ない（spec 4.4.4）")
   func singleModeIgnoresOppositeRole() {
+    var parameters = PositioningParameters()
+    parameters.assumedReverberationTimeS = 0.01
     let planner = PositionPlanner(
-      room: TestRooms.narrow(), mode: .single, parameters: PositioningParameters())
+      room: TestRooms.standard(), mode: .single, parameters: parameters)
     let noOppositeWarning = planner.positions.allSatisfy {
       !$0.violations.contains(.oppositeRoleDistance)
     }
@@ -692,24 +706,22 @@ struct InitialPositionViolationTests {
 struct AdvisoryConstraintTests {
   @Test("対称性は注意の対象にしない")
   func symmetryIsNotAdvisory() {
-    // spec 4.4.2 の S1 (0.62, 0.79) と S2 (0.41, 0.21) はほぼ点対称で、
-    // 幅 10 m 未満の部屋では必ず制約 5 に当たる。注意として出すと常に表示されてしまう。
     #expect(!PositionConstraintKind.advisory.contains(.symmetry))
     #expect(!PositionConstraintKind.advisory.contains(.rejectedClearance))
 
-    let checker = PositionConstraintChecker(
-      room: TestRooms.standard(), mode: .dual, parameters: PositioningParameters())
-    let positions = InitialPositions.positions(for: .dual, parameters: PositioningParameters())
-    let s1 = positions.first { $0.label == "S1" }!
-    let others = positions.filter { $0.label != "S1" }
-    let violations = checker.violations(
-      of: s1.pointM(widthM: 6, depthM: 8), role: s1.role, adopted: others, rejected: [])
     // 判定そのものは spec どおり対称性を検出する（置き換え先を選ぶときに使う）。
-    #expect(violations.contains(.symmetry))
+    let room = TestRooms.standard()
+    let checker = PositionConstraintChecker(
+      room: room, mode: .dual, parameters: PositioningParameters())
+    let other = MeasurementPosition(label: "M2", role: .recorder, fx: 0.3, fy: 0.3)
+    let mirrored = RoomPoint(xM: room.widthM - 0.3 * room.widthM, yM: 0.3 * room.depthM)
+    #expect(
+      checker.violations(of: mirrored, role: .player, adopted: [other], rejected: [])
+        .contains(.symmetry))
 
     // 画面の注意には出さない。
-    let planner = PositionPlanner(
-      room: TestRooms.standard(), mode: .dual, parameters: PositioningParameters())
+    let planner = PositionPlanner(room: room, mode: .dual, parameters: PositioningParameters())
+    planner.place(label: "S1", at: mirrored)
     let shown = planner.positions.flatMap(\.violations)
     #expect(!shown.contains(.symmetry))
   }
@@ -732,5 +744,56 @@ struct AdvisoryConstraintTests {
       role: target.role, adopted: others,
       rejected: [target.pointM(widthM: room.widthM, depthM: room.depthM)])
     #expect(!violations.contains(.symmetry), "置き換え先は対称性も満たす")
+  }
+}
+
+/// spec 4.4.2 の初期値が spec 4.4.4 の制約を満たすこと。
+///
+/// S2 を (0.41, 0.21) から (0.44, 0.41) に直した理由の確認。元の値では
+/// S1 (0.62, 0.79) の点対称の鏡像 (0.38, 0.21) と S2 がほぼ重なり、
+/// 幅 10 m 未満の部屋では必ず制約 5 に当たっていた。
+@MainActor
+@Suite("初期値が制約を満たすこと")
+struct InitialRatioConstraintTests {
+  /// 保育室として想定される大きさの部屋。
+  private static let rooms: [RoomRecord] =
+    TestRooms.all + [
+      RoomRecord(
+        name: "8×10", widthM: 8, depthM: 10, ceiling: CeilingRecord(type: .flat, heightM: 3.0)),
+      RoomRecord(
+        name: "5×6", widthM: 5, depthM: 6, ceiling: CeilingRecord(type: .flat, heightM: 2.7)),
+      RoomRecord(
+        name: "10×12", widthM: 10, depthM: 12, ceiling: CeilingRecord(type: .flat, heightM: 3.0)),
+      RoomRecord(
+        name: "4.5×7", widthM: 4.5, depthM: 7, ceiling: CeilingRecord(type: .flat, heightM: 2.6)),
+    ]
+
+  @Test("想定される部屋で 5 つの制約をすべて満たす（spec 4.4.2、4.4.4）")
+  func initialRatiosSatisfyAllConstraints() {
+    let parameters = PositioningParameters()
+    for room in Self.rooms where room.shape == .rectangle {
+      let positions = InitialPositions.positions(for: .dual, parameters: parameters)
+      let checker = PositionConstraintChecker(room: room, mode: .dual, parameters: parameters)
+      for position in positions {
+        let others = positions.filter { $0.label != position.label }
+        let violations = checker.violations(
+          of: position.pointM(widthM: room.widthM, depthM: room.depthM),
+          role: position.role, adopted: others, rejected: [])
+        #expect(violations.isEmpty, "\(room.name) の \(position.label): \(violations)")
+      }
+    }
+  }
+
+  @Test("S2 は S1 の鏡像から離れている（spec 4.4.4 の制約 5）")
+  func s2IsNotMirrorOfS1() {
+    let parameters = PositioningParameters()
+    let s1 = parameters.initialPositions.first { $0.label == "S1" }!
+    let s2 = parameters.initialPositions.first { $0.label == "S2" }!
+    // S1 の点対称の鏡像。
+    let mirror = (fx: 1 - s1.fx, fy: 1 - s1.fy)
+    // いちばん狭い想定（幅 2.4 m）でも 0.3 m 以上離れていること。
+    let distance = (pow((s2.fx - mirror.fx) * 2.4, 2) + pow((s2.fy - mirror.fy) * 6.0, 2))
+      .squareRoot()
+    #expect(distance > 0.3, "鏡像との距離 \(distance) m")
   }
 }
