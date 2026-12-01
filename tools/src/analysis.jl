@@ -200,14 +200,17 @@ end
 """
     remove_direct_sound(x, peak, window_ms, fs)
 
-ピーク位置から一定時間をゼロにする（spec 5.2）。
+先頭からピーク位置 + 一定時間までをゼロにする（spec 5.2）。
+
+帯域フィルタを時間反転してかける（spec 5.3）と直接音のエネルギーがピークより前にも
+広がるため、ピーク以降だけをゼロにすると残ったそれが残響の尾部を上回ってしまう。
 """
 function remove_direct_sound(x::AbstractVector{<:Real}, peak::Int, window_ms::Float64, fs::Real)
     window_ms <= 0 && return copy(x)
     y = copy(x)
     n = round(Int, window_ms / 1000 * fs)
     stop = min(peak + n - 1, length(y))
-    peak <= stop && (y[peak:stop] .= 0)
+    stop >= 1 && (y[1:stop] .= 0)
     return y
 end
 

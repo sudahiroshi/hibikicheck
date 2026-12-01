@@ -94,6 +94,32 @@ using ReverbMeterTools
         end
     end
 
+    @testset "直接音の除去（spec 5.2）" begin
+        # 先頭からピーク + 窓までがゼロになる。ピーク以降だけにすると、時間反転
+        # フィルタリングでピークより前へ広がった直接音が残ってしまう。
+        x = ones(1000)
+        y = ReverbMeterTools.remove_direct_sound(x, 101, 2.0, 48000)
+        @test y[1] == 0
+        @test y[100] == 0
+        @test y[101] == 0
+        @test y[196] == 0
+        @test y[197] == 1
+
+        # 残響の短い部屋で直接音が支配的でも、除去すれば T20 が真値に近い。
+        truth = Dict(500.0 => 0.26, 1000.0 => 0.25, 2000.0 => 0.24, 4000.0 => 0.22)
+        signal = SignalParameters(repeats = 1, gap_s = 1.5, preroll_s = 0.3)
+        settings = AnalysisSettings(post_peak_s = 2.0)
+        room = SyntheticRoom(reverberation_times = truth, duration_s = 1.5,
+            content = :tone, direct_sound_amplitude = 2000.0)
+        recording = record(room, sequence(signal))
+        result = analyze(recording, signal, settings; mode = :single, mounting = :furniture)
+        for band in result.bands
+            haskey(truth, band.center_hz) || continue
+            measured = band.metrics["T20"].seconds
+            @test abs(measured - truth[band.center_hz]) / truth[band.center_hz] <= 0.03
+        end
+    end
+
     @testset "WAV の読み書き" begin
         path = joinpath(mktempdir(), "test.wav")
         samples = [sin(2π * 1000 * (i - 1) / 48000) * 0.5 for i in 1:4800]

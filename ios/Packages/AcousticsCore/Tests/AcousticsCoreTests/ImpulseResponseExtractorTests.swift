@@ -168,12 +168,14 @@ struct DirectSoundRemoverTests {
       DirectSoundRemover.windowMs(mode: .dual, mounting: .handheld, parameters: parameters) == nil)
   }
 
-  @Test("ピークから指定した長さだけがゼロになる")
-  func zeroesOnlyTheWindow() {
+  @Test("先頭からピーク + 指定した長さまでがゼロになる（spec 5.2）")
+  func zeroesUpToTheEndOfTheWindow() {
     let response = [Float](repeating: 1, count: 1_000)
     let result = DirectSoundRemover.remove(
       from: response, peakIndex: 100, windowMs: 2.0, sampleRateHz: 48_000)
-    #expect(result[99] == 1)
+    // 時間反転フィルタリングで直接音がピークより前へ広がるため、ピーク以前も消す。
+    #expect(result[0] == 0)
+    #expect(result[99] == 0)
     #expect(result[100] == 0)
     #expect(result[195] == 0)
     #expect(result[196] == 1)

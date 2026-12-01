@@ -137,6 +137,44 @@ struct AnalysisAccuracyTests {
     }
   }
 
+  @Test("残響の短い部屋で直接音が支配的でも T20 が真値の ±3% 以内（spec 5.2）")
+  func strongDirectSoundInADeadRoom() throws {
+    // 実機（1台モード、残響 0.24 s 程度の部屋）で見つかった状況の再現。
+    // 再生と録音が数 cm しか離れていないため、直接音が残響の尾部より桁違いに大きい。
+    // 除去をピーク以降だけにすると、時間反転フィルタリング（spec 5.3）でピークより前へ
+    // 広がった直接音が残り、T20 の回帰区間がその落ち込みに入ってしまう。
+    let truth: [Double: Double] = [250: 0.30, 500: 0.26, 1000: 0.25, 2000: 0.24, 4000: 0.22]
+    var room = SyntheticRoom(reverberationTimes: truth, durationS: 1.5, seed: 1)
+    room.content = .tone
+    room.directSoundAmplitude = 2_000
+
+    var measurement = SyntheticMeasurement(room: room)
+    measurement.mode = .single
+    measurement.mounting = .furniture
+
+    // 250 Hz は見ない。ここでの直接音は全帯域で同じ強さの単発インパルスだが、実際の
+    // 端末のスピーカーは低い帯域をほとんど鳴らさない（実機のデータでも 250 Hz には
+    // 直接音の落ち込みが出ていない）。加えて除去窓 2 ms は 250 Hz の 1 周期（4 ms）より
+    // 短く、帯域フィルタの鳴りが窓から出てしまう。
+    let checkedBands: Set<Double> = [500, 1000, 2000, 4000]
+
+    let analyses = try measurement.bandAnalyses()
+    let report = SyntheticMeasurement.describe(
+      SyntheticMeasurement.errorTable(analyses, truth: truth))
+    for analysis in analyses where analysis.isExcited {
+      guard checkedBands.contains(analysis.band.centerFrequencyHz),
+        let trueValue = truth[analysis.band.centerFrequencyHz]
+      else { continue }
+      let measured = analysis.value(of: .t20)
+      #expect(measured != nil, "\(analysis.band.key) Hz の T20 が無い\n\(report)")
+      guard let measured else { continue }
+      let errorPct = (measured - trueValue) / trueValue * 100
+      #expect(
+        abs(errorPct) <= 3,
+        "\(analysis.band.key) Hz の T20 の誤差 \(errorPct)%\n\(report)")
+    }
+  }
+
   @Test("非線形ひずみの高調波が負の時刻に分かれる（spec 13.1）")
   func harmonicDistortionAppearsBeforeTheImpulse() throws {
     var clean = SyntheticMeasurement(room: room())
