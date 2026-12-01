@@ -135,3 +135,41 @@ bin/generate.jl     ① 合成データ生成
 bin/verify.jl       ③ 独立検証
 test/runtests.jl    自己テスト
 ```
+
+Julia を使わない補助も同じ場所に置いている（spec 16.2：パソコン側は Julia / Node.js /
+Ruby を使う）。
+
+```
+bin/make-icon.mjs          仮のアプリアイコンを作る（Node.js）
+bin/check-release-build.sh Release に開発者向けの機能が入っていないか確かめる
+bin/capture-screens.sh     画面のスクリーンショットをまとめて撮る
+```
+
+## 配布前の確認（段階 10）
+
+### Release 構成の確認（spec 15.1）
+
+```sh
+bash tools/bin/check-release-build.sh
+```
+
+署名なしで Release をビルドし、`DeveloperMenuView` などの型が実行ファイルに
+残っていないことと、`DEV_TOOLS` が定義されていないことを確かめる。
+Apple Developer の登録が無くても動く。終了コード 0 なら問題なし。
+
+### 画面の撮影（spec 12、説明資料の素材）
+
+```sh
+bash tools/bin/capture-screens.sh build/screens
+```
+
+端末と文字サイズの組み合わせごとにアプリを入れ直し、画面を進めながら Enter で
+1 枚ずつ撮る。**大きい文字サイズでの崩れの確認**と、保育士向け資料の素材づくりに使う。
+
+### 仮アイコンの作り直し
+
+```sh
+node tools/bin/make-icon.mjs ios/ReverbMeter/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+```
+
+絵柄が決まるまでのつなぎ。確定したら 1024×1024・透明なしの PNG を直接置けばよい。

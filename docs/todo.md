@@ -94,6 +94,13 @@
 - [ ] 最低対応 iOS バージョンと対応機種の範囲を決める →
 - [ ] 機種ごとの校正の要否を決める（パイロットの結果を見て）→
 - [ ] アプリアイコンを用意する
+      仮のものが入っている（`tools/bin/make-icon.mjs` で生成）。確定したら
+      `ios/ReverbMeter/Assets.xcassets/AppIcon.appiconset/AppIcon.png` を
+      1024×1024・透明なしの PNG で差し替える
+- [ ] アプリの表示名を確定する → いまは仮に「響きチェック」
+      （`ios/Config/Base.xcconfig` の `APP_DISPLAY_NAME`）
+- [ ] 小さい画面（iPhone SE など）のシミュレータを入れて表示を確かめる
+      （Xcode の Settings → Components から古いシミュレータを入れる）
 - [ ] TestFlight の外部テストグループを作成し、ベータ版の審査を受ける
 - [ ] 保育士向けの説明資料（インストール手順、測定の流れ、公開リンクの QR コード）を作る
 - [ ] パイロット施設を選ぶ →

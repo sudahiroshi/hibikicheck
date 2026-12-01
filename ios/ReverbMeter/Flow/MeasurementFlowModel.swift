@@ -29,10 +29,6 @@ final class MeasurementFlowModel {
   private(set) var positionPlanner: PositionPlanner?
   /// 測定の進行（spec 4.6〜4.8）。位置が決まってから作る。
   private(set) var measurementRunner: MeasurementRunner?
-  /// 2台モードの接続（spec 4.9）。2台モードを選んでから作る。
-  private(set) var peerSession: PeerSession?
-  /// 接続の失敗を伝える文面。
-  private(set) var peerErrorMessage: String?
   /// 参加コードの照合結果（spec 6.2）。照合できていなければ `nil`。
   private(set) var codeVerification: CodeVerification?
   /// `codeVerification` がどのコードに対する結果か。
@@ -88,39 +84,12 @@ final class MeasurementFlowModel {
     self.step = step
   }
 
-  /// 練習モードの一時の保存先（spec 6.14）。
-  ///
-  /// 端末に残さないので、Application Support ではなく一時ディレクトリに置く。
-  static func practiceDirectory(for sessionID: UUID) -> URL {
-    FileManager.default.temporaryDirectory
-      .appendingPathComponent(
-        "\(practiceDirectoryPrefix)\(sessionID.uuidString)",
-        isDirectory: true)
-  }
-
-  /// 練習モードの一時ディレクトリの接頭辞。
-  static let practiceDirectoryPrefix = "practice-"
-
   /// 練習モードのデータを消す（spec 6.14 の「終了時にデータを破棄する」）。
   ///
   /// 練習モードでなければ何もしない。
   func discardPracticeData() {
     guard session.practice else { return }
-    try? FileManager.default.removeItem(at: Self.practiceDirectory(for: session.sessionID))
-  }
-
-  /// 残っている練習モードのデータをすべて消す。
-  ///
-  /// 測定の途中でアプリが終わると `discardPracticeData()` が呼ばれないので、
-  /// 次の起動で片付ける。
-  static func removeAllPracticeData() {
-    let manager = FileManager.default
-    let contents =
-      (try? manager.contentsOfDirectory(
-        at: manager.temporaryDirectory, includingPropertiesForKeys: nil)) ?? []
-    for url in contents where url.lastPathComponent.hasPrefix(practiceDirectoryPrefix) {
-      try? manager.removeItem(at: url)
-    }
+    PracticeData.remove(sessionID: session.sessionID)
   }
 
   /// 実機で使う接続（spec 4.9）。
@@ -319,7 +288,7 @@ final class MeasurementFlowModel {
       try await store.save(session, progress: isFinished ? nil : SessionProgress(step: step))
       await historyStore.record(session)
     } catch {
-      saveError = "保存できませんでした。(\(error))"
+      saveError = UserFacingMessages.message(forUnknown: error, while: "保存")
     }
   }
 
@@ -346,7 +315,7 @@ final class MeasurementFlowModel {
     if session.conditions.mode == .dual { await preparePeerSession() }
     let measurementStore: any SessionStore =
       session.practice
-      ? FileSessionStore(rootDirectory: Self.practiceDirectory(for: session.sessionID))
+      ? FileSessionStore(rootDirectory: PracticeData.directory(for: session.sessionID))
       : store
     let mode = session.conditions.mode
     let local = audioIOFactory()
@@ -375,50 +344,43 @@ final class MeasurementFlowModel {
 
   // MARK: - 2台モードの接続（spec 4.9）
 
-  /// つながっているか。
-  var isPeerConnected: Bool { peerSession?.isConnected ?? false }
+  /// つながりの面倒を見る係。
+  private(set) var peerConnection: PeerConnection?
 
-  /// 接続を用意して探索を始める。すでに用意してあれば何もしない。
+  /// つながりを持つ本体（画面と測定の進行が参照する）。
+  var peerSession: PeerSession? { peerConnection?.session }
+
+  /// 接続の失敗を伝える文面。
+  var peerErrorMessage: String? { peerConnection?.errorMessage }
+
+  /// つながっているか。
+  var isPeerConnected: Bool { peerConnection?.isConnected ?? false }
+
+  /// 接続を用意して探索を始める。
   func preparePeerSession() async {
-    guard peerSession == nil else { return }
-    let device = await deviceInfoProvider.current()
-    let displayName = await deviceInfoProvider.displayName()
-    let created = peerSessionFactory(parameters.peer, device, displayName)
-    peerSession = created
-    do {
-      try await created.start()
-    } catch let error as PeerLinkError {
-      peerErrorMessage = error.message
-    } catch {
-      peerErrorMessage = "2台目を探せませんでした。(\(error))"
-    }
+    let connection =
+      peerConnection
+      ?? PeerConnection(
+        timeouts: parameters.peer, deviceInfoProvider: deviceInfoProvider,
+        makeSession: peerSessionFactory)
+    peerConnection = connection
+    await connection.prepare()
   }
 
   /// 相手に接続する。つながれば準備チェックの項目を確認済みにする（spec 6.6）。
   func connectPeer(to peer: PeerDevice) async {
-    guard let peerSession else { return }
-    peerErrorMessage = nil
-    do {
-      try await peerSession.connect(to: peer)
-      applyConnectedPeer()
-    } catch let error as PeerLinkError {
-      peerErrorMessage = error.message
-    } catch {
-      peerErrorMessage = "2台目につなげませんでした。(\(error))"
-    }
+    guard let connected = await peerConnection?.connect(to: peer) else { return }
+    applyConnectedPeer(connected)
   }
 
   /// 接続を終える（1台モードに切り替えた場合など）。
   func stopPeerSession() async {
-    guard let peerSession else { return }
-    await peerSession.stop()
-    self.peerSession = nil
-    peerErrorMessage = nil
+    await peerConnection?.stop()
+    peerConnection = nil
   }
 
   /// つながった相手を記録し、準備チェックに反映する。
-  private func applyConnectedPeer() {
-    guard let peer = peerSession?.connectedPeer else { return }
+  private func applyConnectedPeer(_ peer: PeerDevice) {
     session.devices.player = PlayerDevice(
       model: peer.model ?? peer.displayName, ios: peer.iosVersion ?? "")
     if let index = session.checklists.phone.firstIndex(
@@ -436,66 +398,11 @@ final class MeasurementFlowModel {
   // MARK: - 入力の検証（spec 6.4）
 
   /// 部屋の情報が揃っているか。
-  var isRoomValid: Bool {
-    roomValidationMessages.isEmpty
-  }
+  var isRoomValid: Bool { roomValidationMessages.isEmpty }
 
-  /// 部屋の情報で直すべき点（画面に出す）。
+  /// 部屋の情報で直すべき点（画面に出す）。判定は `RoomValidator` に任せる。
   var roomValidationMessages: [String] {
-    var messages: [String] = []
-    let limits = parameters.roomInput
-    if session.room.name.trimmed.isEmpty {
-      messages.append("部屋名を入力してください。")
-    }
-    if session.room.usage.needsFreeText, (session.room.usageOther ?? "").trimmed.isEmpty {
-      messages.append("用途の内容を入力してください。")
-    }
-    if !limits.isValidDimension(session.room.widthM)
-      || !limits.isValidDimension(session.room.depthM)
-    {
-      messages.append(
-        "幅と奥行きは \(format(limits.dimensionRangeM.lowerBound))〜"
-          + "\(format(limits.dimensionRangeM.upperBound)) m の範囲で入力してください。")
-    }
-    switch session.room.ceiling.type {
-    case .flat:
-      if !limits.isValidCeilingHeight(session.room.ceiling.heightM) {
-        messages.append(ceilingRangeMessage(limits))
-      }
-    case .sloped:
-      guard let maximum = session.room.ceiling.maximumM,
-        let minimum = session.room.ceiling.minimumM
-      else {
-        messages.append("天井の最も高い所と最も低い所を入力してください。")
-        break
-      }
-      if !limits.isValidCeilingHeight(maximum) || !limits.isValidCeilingHeight(minimum) {
-        messages.append(ceilingRangeMessage(limits))
-      } else if maximum < minimum {
-        messages.append("天井の最も高い所は、最も低い所より高くしてください。")
-      }
-    }
-    if session.room.shape == .notched {
-      guard let notch = session.room.notch else {
-        messages.append("切り欠きの大きさを入力してください。")
-        return messages
-      }
-      if notch.widthM <= 0 || notch.depthM <= 0 {
-        messages.append("切り欠きの幅と奥行きは 0 より大きくしてください。")
-      } else if notch.widthM >= session.room.widthM || notch.depthM >= session.room.depthM {
-        messages.append("切り欠きは部屋の幅・奥行きより小さくしてください。")
-      }
-    }
-    return messages
-  }
-
-  private func ceilingRangeMessage(_ limits: RoomInputLimits) -> String {
-    "天井の高さは \(format(limits.ceilingHeightRangeM.lowerBound))〜"
-      + "\(format(limits.ceilingHeightRangeM.upperBound)) m の範囲で入力してください。"
-  }
-
-  private func format(_ value: Double) -> String {
-    String(format: "%.1f", value)
+    RoomValidator.messages(for: session.room, limits: parameters.roomInput)
   }
 
   // MARK: - 入力履歴（spec 6.3、6.4）

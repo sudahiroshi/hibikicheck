@@ -61,13 +61,13 @@ final class PlayerModel {
       try await playback.prepare()
       systemVolume = await playback.systemOutputVolume
     } catch let error as AudioIOError {
-      stage = .failed(message: SingleMeasurementMessages.message(for: error))
+      stage = .failed(message: UserFacingMessages.message(for: error))
       return
     } catch let error as PeerLinkError {
       stage = .failed(message: error.message)
       return
     } catch {
-      stage = .failed(message: "準備できませんでした。(\(error))")
+      stage = .failed(message: UserFacingMessages.message(forUnknown: error, while: "準備"))
       return
     }
     loop = Task { [weak self] in await self?.handleMessages() }
@@ -120,10 +120,11 @@ final class PlayerModel {
       } catch is CancellationError {
         return
       } catch let error as AudioIOError {
-        stage = .failed(message: SingleMeasurementMessages.message(for: error))
+        stage = .failed(message: UserFacingMessages.message(for: error))
         await notifyFailure("\(error)")
       } catch {
-        stage = .failed(message: "再生できませんでした。(\(error))")
+        stage = .failed(
+          message: UserFacingMessages.message(forUnknown: error, while: "再生"))
         await notifyFailure("\(error)")
       }
     }

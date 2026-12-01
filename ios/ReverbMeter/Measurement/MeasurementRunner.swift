@@ -319,7 +319,7 @@ final class MeasurementRunner {
       exportedArchive = try VerificationArchive.makeZip(
         bundle: bundle, named: name, in: FileManager.default.temporaryDirectory)
     } catch {
-      exportError = "検証データを書き出せませんでした。(\(error))"
+      exportError = UserFacingMessages.message(forUnknown: error, while: "検証データの書き出し")
     }
   }
 
@@ -337,12 +337,13 @@ final class MeasurementRunner {
       } catch is CancellationError {
         self?.stage = .failed(message: "測定を中止しました。")
       } catch let error as AudioIOError {
-        self?.stage = .failed(message: SingleMeasurementMessages.message(for: error))
+        self?.stage = .failed(message: UserFacingMessages.message(for: error))
       } catch let error as PeerLinkError {
         // 接続が切れたテイクは中止して測り直す（spec 4.9）。
         self?.stage = .failed(message: error.message)
       } catch {
-        self?.stage = .failed(message: "測定できませんでした。(\(error))")
+        self?.stage = .failed(
+          message: UserFacingMessages.message(forUnknown: error, while: "測定"))
       }
       await self?.idleTimer.setDisabled(false)
       self?.task = nil
@@ -362,21 +363,6 @@ final class MeasurementRunner {
           break
         }
       }
-    }
-  }
-}
-
-/// 音声入出力の失敗を利用者向けの文面にする（spec 16.1：変換は表示層で行う）。
-enum SingleMeasurementMessages {
-  /// エラーに対応する文面。
-  static func message(for error: AudioIOError) -> String {
-    switch error {
-    case .microphonePermissionDenied:
-      "マイクの使用が許可されていません。設定アプリで許可してください。"
-    case .formatUnavailable(let description):
-      "この端末では測定できません。(\(description))"
-    case .interrupted:
-      "測定が中断されました。もう一度お試しください。"
     }
   }
 }

@@ -64,7 +64,7 @@ final class AppModel {
     config = await configProvider.refresh()
     // 前回の練習モードが残っていれば片付ける（spec 6.14）。
     // 測定の途中でアプリが終わると、終了時の破棄が間に合わないため。
-    MeasurementFlowModel.removeAllPracticeData()
+    PracticeData.removeAll()
     await refreshUnfinished()
     await prepareUpload()
   }
@@ -100,7 +100,8 @@ final class AppModel {
       unfinished = try await store.unfinished()
     } catch {
       unfinished = nil
-      errorMessage = "保存されたデータを読めませんでした。(\(error))"
+      errorMessage = UserFacingMessages.message(
+        forUnknown: error, while: "保存されたデータの読み込み")
     }
   }
 
@@ -146,7 +147,7 @@ final class AppModel {
     do {
       try await store.discard(sessionID: unfinished.session.sessionID)
     } catch {
-      errorMessage = "破棄できませんでした。(\(error))"
+      errorMessage = UserFacingMessages.message(forUnknown: error, while: "破棄")
     }
     await refreshUnfinished()
   }

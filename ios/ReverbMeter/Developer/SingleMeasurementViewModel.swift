@@ -121,7 +121,7 @@
       } catch is CancellationError {
         state = .failed(message: "測定を中止しました。")
       } catch let error as AudioIOError {
-        state = .failed(message: SingleMeasurementMessages.message(for: error))
+        state = .failed(message: UserFacingMessages.message(for: error))
       } catch {
         state = .failed(message: "測定できませんでした。(\(error))")
       }

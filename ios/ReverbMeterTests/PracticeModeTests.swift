@@ -7,7 +7,7 @@ import Testing
 /// 練習モード（spec 6.14）。
 ///
 /// データを送信も保存もせず、終了時に破棄する。
-// removeAllPracticeData() は一時ディレクトリ全体を見るので、
+// PracticeData.removeAll() は一時ディレクトリ全体を見るので、
 // 並列に走らせると互いの練習データを消してしまう。
 @Suite("練習モード", .serialized)
 @MainActor
@@ -38,7 +38,7 @@ struct PracticeModeTests {
     let model = makeModel(practice: true, store: store)
 
     // 測定で作られるのと同じ場所にファイルを置く。
-    let practiceDirectory = MeasurementFlowModel.practiceDirectory(for: model.session.sessionID)
+    let practiceDirectory = PracticeData.directory(for: model.session.sessionID)
     try FileManager.default.createDirectory(
       at: practiceDirectory, withIntermediateDirectories: true)
     let wav = practiceDirectory.appendingPathComponent("noise.wav")
@@ -65,12 +65,12 @@ struct PracticeModeTests {
 
   @Test("途中で終了した練習モードのデータは次の起動で片付く")
   func removesLeftoverPracticeData() throws {
-    let leftover = MeasurementFlowModel.practiceDirectory(for: UUID())
+    let leftover = PracticeData.directory(for: UUID())
     try FileManager.default.createDirectory(at: leftover, withIntermediateDirectories: true)
     try Data([0]).write(to: leftover.appendingPathComponent("rec_P1_t1.wav"))
     #expect(FileManager.default.fileExists(atPath: leftover.path))
 
-    MeasurementFlowModel.removeAllPracticeData()
+    PracticeData.removeAll()
     #expect(!FileManager.default.fileExists(atPath: leftover.path))
   }
 

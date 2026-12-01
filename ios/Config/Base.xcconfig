@@ -7,6 +7,10 @@
 SLASH = /
 CONFIG_URL = https:$(SLASH)$(SLASH)sudahiroshi.github.io$(SLASH)hibikicheck$(SLASH)config.json
 
+// ホーム画面に出る名前（spec 12、todo.md 段階 0）。
+// 正式名称が決まったらここを変える。Info.plist の CFBundleDisplayName に入る。
+APP_DISPLAY_NAME = 響きチェック
+
 // 別の設定で試すときは Local.xcconfig.example をコピーして Local.xcconfig を作り、
 // CONFIG_URL を書き換える。Local.xcconfig は Git に入れない。
 // `#include?` は対象が無くても失敗しないので、無ければ上の既定値が使われる。
