@@ -7,3 +7,9 @@
 // SLASH は Base.xcconfig で定義済み。
 
 CONFIG_URL = https:$(SLASH)$(SLASH)example.org$(SLASH)hibikicheck$(SLASH)config.json
+
+// 実機ビルドの署名に使う開発チーム。Xcode の Signing & Capabilities で Team を
+// 選ぶと project.pbxproj に書き込まれてしまうので、ここに書いて手元だけに留める。
+// チーム ID は Xcode → Settings → Accounts か、developer.apple.com の
+// Membership details で確認する。
+DEVELOPMENT_TEAM = XXXXXXXXXX

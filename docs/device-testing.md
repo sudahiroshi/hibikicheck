@@ -28,10 +28,20 @@
 1. Xcode で `ios/ReverbMeter.xcodeproj` を開く。
 2. ターゲット `ReverbMeter` → **Signing & Capabilities**。
 3. **Team** に自分の Apple ID のチームを選ぶ。
-4. **Bundle Identifier** を自分用の一意な値に変える（例：`jp.ac.example.reverbmeter.yourname`）。
+4. **Bundle Identifier** は変更しない。
 
-この変更は `project.pbxproj` に入るので、確定した値が決まるまで**コミットしない**こと
-（todo.md 段階 0 の「バンドル ID を決める」が決まったら正式に反映する）。
+バンドル ID（`net.sudalab.hibikicheck`）は確定しているので触らない。
+
+**Team を選ぶと `project.pbxproj` に `DEVELOPMENT_TEAM` が書き込まれる。**これは
+コミットしない（todo.md 段階 0 の「登録区分（個人 / 組織）」が未決で、公開リポジトリに
+個人のチーム ID を残さないため）。書き込まれてしまったら `git checkout` で戻し、
+代わりに `ios/Config/Local.xcconfig`（Git 管理外）へ書く。
+
+```
+DEVELOPMENT_TEAM = XXXXXXXXXX
+```
+
+こうしておくと、`xcodebuild` に `DEVELOPMENT_TEAM=...` を渡さなくても署名できる。
 
 ### ビルドと転送
 
