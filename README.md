@@ -22,7 +22,8 @@ tools/                         パソコン上で動かす検証用プログラ�
 analysis/                      将来の解析（Julia / Google Colab）
 ```
 
-アプリ名 `ReverbMeter` とバンドル ID `jp.example.reverbmeter` は**仮**（todo.md 段階 0）。
+バンドル ID は `net.sudalab.hibikicheck`、ホーム画面の表示名は「響きチェック」。
+`ReverbMeter` は内部の識別子（ターゲット名・モジュール名）で、利用者には見えない。
 
 ## 開発環境
 

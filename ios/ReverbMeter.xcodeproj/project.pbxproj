@@ -236,7 +236,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = jp.example.reverbmeter.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = net.sudalab.hibikicheck.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ReverbMeter.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ReverbMeter";
@@ -251,7 +251,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = jp.example.reverbmeter.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = net.sudalab.hibikicheck.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ReverbMeter.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ReverbMeter";
@@ -266,7 +266,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = jp.example.reverbmeter.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = net.sudalab.hibikicheck.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ReverbMeter.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ReverbMeter";
@@ -361,7 +361,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = jp.example.reverbmeter;
+				PRODUCT_BUNDLE_IDENTIFIER = net.sudalab.hibikicheck;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -383,7 +383,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = jp.example.reverbmeter;
+				PRODUCT_BUNDLE_IDENTIFIER = net.sudalab.hibikicheck;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -405,7 +405,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = jp.example.reverbmeter;
+				PRODUCT_BUNDLE_IDENTIFIER = net.sudalab.hibikicheck;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = 1;

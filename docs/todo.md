@@ -9,8 +9,9 @@
 ## 段階 0：プロジェクトの準備
 - [ ] Apple Developer Program の登録区分を決める（個人 / 組織）→
 - [ ] Apple Developer Program に登録する
-- [ ] アプリの名称（表示名）を決める →
-- [ ] バンドル ID を決める（例：組織のドメインを逆にしたもの）→
+- [x] アプリの名称（表示名）を決める → **響きチェック**（`ios/Config/Base.xcconfig` の `APP_DISPLAY_NAME`）
+- [x] バンドル ID を決める（例：組織のドメインを逆にしたもの）→ **`net.sudalab.hibikicheck`**（テスト用ターゲットは `net.sudalab.hibikicheck.tests`）。
+      `ReverbMeter` は内部の識別子として残す（ターゲット名・モジュール名。利用者には見えない）
 - [ ] ソースコードの置き場所（GitHub など）とアクセス権を決める →
 - [ ] 組織の Workspace で、データ保存用の共有ドライブを作る
 - [ ] Apps Script と台帳スプレッドシートを所有するアカウントを決める →

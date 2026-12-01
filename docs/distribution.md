@@ -5,8 +5,6 @@
 > **先に決めること**（`todo.md` 段階 0、10）
 >
 > - Apple Developer Program の登録区分（個人 / 組織）と登録
-> - バンドル ID（いまは仮の `jp.example.reverbmeter`）
-> - アプリの表示名（いまは仮の「響きチェック」）
 > - アプリアイコンの絵柄（いまは仮のものが入っている）
 >
 > **これらが決まるまで TestFlight には上げられない。**コードの作業は値に依存しないので、
@@ -18,10 +16,10 @@
 
 | 場所 | 設定 | いまの値 |
 |---|---|---|
-| `ios/ReverbMeter.xcodeproj/project.pbxproj` | `PRODUCT_BUNDLE_IDENTIFIER` | `jp.example.reverbmeter` |
+| `ios/ReverbMeter.xcodeproj/project.pbxproj` | `PRODUCT_BUNDLE_IDENTIFIER` | `net.sudalab.hibikicheck` **（確定）** |
 | 同上 | `DEVELOPMENT_TEAM` | **未設定** |
 | 同上 | `MARKETING_VERSION` | `0.1.0` |
-| `ios/Config/Base.xcconfig` | `APP_DISPLAY_NAME` | `響きチェック` |
+| `ios/Config/Base.xcconfig` | `APP_DISPLAY_NAME` | `響きチェック` **（確定）** |
 | `ios/ReverbMeter/Assets.xcassets/AppIcon.appiconset/AppIcon.png` | アイコン | 仮（`tools/bin/make-icon.mjs` で生成） |
 
 バンドル ID はテスト用ターゲット（`...tests`）にもあるので、あわせて変える。
