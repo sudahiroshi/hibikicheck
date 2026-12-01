@@ -137,14 +137,18 @@ npm run deploy -- -i <デプロイID> -d "段階 8 対応"
 ## 動作確認（実物でしかできないこと）
 
 デプロイ後、`curl` で確かめられる。`<URL>` はウェブアプリの URL。
-Apps Script はリダイレクトを返すので `-L` を付ける。
 
 ```sh
-curl -L -X POST '<URL>' \
+curl -sL '<URL>' \
   -H 'Content-Type: application/json' \
   -d '{"action":"verifyCode","code":"ABC123"}'
 # => {"status":"ok","valid":true,"facility_name":"..."}
 ```
+
+**`-X POST` を付けてはいけない。** Apps Script は 302 を返し、本体は転送先の
+`script.googleusercontent.com` が返す。`-X` はリダイレクト後のリクエストにも
+メソッドを強制するので、転送先へ POST してしまい 405 になる。`-d` だけ書けば
+最初の要求は POST になり、302 のあとは GET に切り替わる。`-L` は必須。
 
 確認すること（`plan.md` 段階 7 の完了条件）
 
