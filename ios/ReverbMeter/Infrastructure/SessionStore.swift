@@ -65,6 +65,8 @@ struct SessionSummary: Equatable, Sendable, Identifiable {
   var sessionID: UUID
   /// 施設名。
   var facilityName: String
+  /// 参加コード。削除依頼の宛先を決めるのに使う（spec 11）。
+  var participationCode: String
   /// 部屋名。
   var roomName: String
   /// 測定した日時。
@@ -78,11 +80,12 @@ struct SessionSummary: Equatable, Sendable, Identifiable {
 
   /// 各項目を指定して作る。
   init(
-    sessionID: UUID, facilityName: String, roomName: String, measuredAt: Date,
-    uploadState: UploadState, midFrequencyT20S: Double?, isPractice: Bool
+    sessionID: UUID, facilityName: String, participationCode: String = "", roomName: String,
+    measuredAt: Date, uploadState: UploadState, midFrequencyT20S: Double?, isPractice: Bool
   ) {
     self.sessionID = sessionID
     self.facilityName = facilityName
+    self.participationCode = participationCode
     self.roomName = roomName
     self.measuredAt = measuredAt
     self.uploadState = uploadState
@@ -95,6 +98,7 @@ struct SessionSummary: Equatable, Sendable, Identifiable {
     self.init(
       sessionID: session.sessionID,
       facilityName: session.facility.name,
+      participationCode: session.participationCode,
       roomName: session.room.name,
       measuredAt: session.createdAt,
       uploadState: uploadState,

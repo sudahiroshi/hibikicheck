@@ -63,7 +63,7 @@ struct SessionUploadOutcome: Equatable, Sendable {
 
 /// 削除依頼（spec 11）。
 struct DeletionRequest: Equatable, Sendable {
-  enum Scope: String, Equatable, Sendable {
+  enum Scope: String, Equatable, Sendable, Codable {
     /// 選んだセッションだけ。
     case session
     /// その参加コードのすべてのデータ。
@@ -78,7 +78,7 @@ struct DeletionRequest: Equatable, Sendable {
 }
 
 /// 削除依頼の状態（spec 10.2、11）。
-enum DeletionState: String, Equatable, Sendable {
+enum DeletionState: String, Equatable, Sendable, Codable {
   /// 受付済み。
   case received
   /// 対応済み。

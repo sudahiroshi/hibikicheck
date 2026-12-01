@@ -37,6 +37,12 @@ struct HistoryScreen: View {
       Text(summary.facilityName.isEmpty ? "施設名なし" : summary.facilityName)
         .font(.subheadline)
         .foregroundStyle(.secondary)
+      if let record = deletionRecord(for: summary) {
+        // 依頼を出した測定は、対応が済んでも履歴に残る（spec 8.1）。
+        Text("削除依頼：\(record.statusText)")
+          .font(.caption)
+          .foregroundStyle(record.state == .handled ? .green : .orange)
+      }
       HStack {
         Text(summary.measuredAt.formatted(date: .numeric, time: .shortened))
         Spacer()
@@ -66,6 +72,12 @@ struct HistoryScreen: View {
     case "送信できません": .red
     default: .secondary
     }
+  }
+
+  /// このセッションにかかっている削除依頼（spec 11）。
+  private func deletionRecord(for summary: SessionSummary) -> DeletionRecord? {
+    model.deletionCenter?.record(
+      forSession: summary.sessionID, participationCode: summary.participationCode)
   }
 
   /// 中音域平均の T20（spec 5.6）。

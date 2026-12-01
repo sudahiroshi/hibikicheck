@@ -88,6 +88,41 @@ final class MeasurementFlowModel {
     self.step = step
   }
 
+  /// 練習モードの一時の保存先（spec 6.14）。
+  ///
+  /// 端末に残さないので、Application Support ではなく一時ディレクトリに置く。
+  static func practiceDirectory(for sessionID: UUID) -> URL {
+    FileManager.default.temporaryDirectory
+      .appendingPathComponent(
+        "\(practiceDirectoryPrefix)\(sessionID.uuidString)",
+        isDirectory: true)
+  }
+
+  /// 練習モードの一時ディレクトリの接頭辞。
+  static let practiceDirectoryPrefix = "practice-"
+
+  /// 練習モードのデータを消す（spec 6.14 の「終了時にデータを破棄する」）。
+  ///
+  /// 練習モードでなければ何もしない。
+  func discardPracticeData() {
+    guard session.practice else { return }
+    try? FileManager.default.removeItem(at: Self.practiceDirectory(for: session.sessionID))
+  }
+
+  /// 残っている練習モードのデータをすべて消す。
+  ///
+  /// 測定の途中でアプリが終わると `discardPracticeData()` が呼ばれないので、
+  /// 次の起動で片付ける。
+  static func removeAllPracticeData() {
+    let manager = FileManager.default
+    let contents =
+      (try? manager.contentsOfDirectory(
+        at: manager.temporaryDirectory, includingPropertiesForKeys: nil)) ?? []
+    for url in contents where url.lastPathComponent.hasPrefix(practiceDirectoryPrefix) {
+      try? manager.removeItem(at: url)
+    }
+  }
+
   /// 実機で使う接続（spec 4.9）。
   @MainActor
   static func makeMultipeerSession(
@@ -311,9 +346,7 @@ final class MeasurementFlowModel {
     if session.conditions.mode == .dual { await preparePeerSession() }
     let measurementStore: any SessionStore =
       session.practice
-      ? FileSessionStore(
-        rootDirectory: FileManager.default.temporaryDirectory
-          .appendingPathComponent("practice-\(session.sessionID.uuidString)", isDirectory: true))
+      ? FileSessionStore(rootDirectory: Self.practiceDirectory(for: session.sessionID))
       : store
     let mode = session.conditions.mode
     let local = audioIOFactory()

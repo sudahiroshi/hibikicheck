@@ -80,15 +80,23 @@ struct RootView: View {
           Text("2台で測るとき、音を鳴らす側の端末でこちらを選びます。")
         }
 
-        Section {
-          NavigationLink("測定履歴") { HistoryScreen(model: model) }
-        }
-
         if let config = model.config {
-          Section("設定") {
-            LabeledContent("アプリのバージョン", value: BuildEnvironment.appVersion)
-            LabeledContent("設定のバージョン", value: config.configVersion)
-            LabeledContent("送信先", value: config.apiURL?.absoluteString ?? "未設定")
+          Section {
+            NavigationLink("測定履歴") { HistoryScreen(model: model) }
+            if let deletionModel = model.deletionRequestModel,
+              let center = model.deletionCenter
+            {
+              NavigationLink("削除依頼") {
+                DeletionRequestScreen(model: deletionModel, center: center)
+              }
+            }
+            NavigationLink("ヘルプ・問い合わせ") { HelpScreen(config: config) }
+            if let url = config.privacyPolicyURL {
+              Link("プライバシーポリシー", destination: url)
+            }
+            NavigationLink("アプリ情報") { AppInfoScreen(config: config) }
+          } header: {
+            Text("メニュー")
           }
 
           #if DEV_TOOLS

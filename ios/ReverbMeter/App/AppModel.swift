@@ -24,9 +24,14 @@ final class AppModel {
   private(set) var requiresUpdate = false
   /// 測定履歴に出す概要（spec 6.14）。
   private(set) var summaries: [SessionSummary] = []
+  /// 削除依頼のまとめ役（spec 11）。設定を読んでから作る。
+  private(set) var deletionCenter: DeletionCenter?
+  /// 削除依頼の画面の状態。画面が開き直されても選択が残るよう、ここで持つ。
+  private(set) var deletionRequestModel: DeletionRequestModel?
 
   private let configProvider: any ConfigProvider
   private let makeUploadCenter: @MainActor (_ apiURL: URL?) -> UploadCenter
+  private let makeDeletionCenter: @MainActor (_ apiURL: URL?) -> DeletionCenter
   private let store: any SessionStore
   private let historyStore: any InputHistoryStoring
   private let deviceInfoProvider: any DeviceInfoProviding
@@ -37,11 +42,18 @@ final class AppModel {
     store: any SessionStore = FileSessionStore(),
     historyStore: any InputHistoryStoring = FileInputHistoryStore(),
     deviceInfoProvider: any DeviceInfoProviding = SystemDeviceInfoProvider(),
-    makeUploadCenter: (@MainActor (_ apiURL: URL?) -> UploadCenter)? = nil
+    makeUploadCenter: (@MainActor (_ apiURL: URL?) -> UploadCenter)? = nil,
+    makeDeletionCenter: (@MainActor (_ apiURL: URL?) -> DeletionCenter)? = nil
   ) {
     self.configProvider = configProvider
     self.makeUploadCenter =
       makeUploadCenter ?? { apiURL in UploadCenter.make(store: store, apiURL: apiURL) }
+    self.makeDeletionCenter =
+      makeDeletionCenter
+      ?? { apiURL in
+        DeletionCenter(
+          store: FileDeletionRequestStore(), client: HTTPUploadClient(apiURL: apiURL))
+      }
     self.store = store
     self.historyStore = historyStore
     self.deviceInfoProvider = deviceInfoProvider
@@ -50,6 +62,9 @@ final class AppModel {
   /// 起動時の読み込み。
   func load() async {
     config = await configProvider.refresh()
+    // 前回の練習モードが残っていれば片付ける（spec 6.14）。
+    // 測定の途中でアプリが終わると、終了時の破棄が間に合わないため。
+    MeasurementFlowModel.removeAllPracticeData()
     await refreshUnfinished()
     await prepareUpload()
   }
@@ -66,6 +81,12 @@ final class AppModel {
     uploadCenter = center
     await center.cleanUpAudio(retentionDays: config.params.audioRetentionDays)
     await center.start()
+
+    let deletions = deletionCenter ?? makeDeletionCenter(config.apiURL)
+    deletionCenter = deletions
+    deletionRequestModel =
+      deletionRequestModel ?? DeletionRequestModel(store: store, center: deletions)
+    await deletions.start()
   }
 
   /// 測定履歴を読み直す（spec 6.14）。
@@ -151,6 +172,8 @@ final class AppModel {
   func exitFlow() async {
     // 2台モードの接続は画面を閉じるときに終える（spec 4.9）。
     await flow?.stopPeerSession()
+    // 練習モードのデータは端末に残さない（spec 6.14）。
+    flow?.discardPracticeData()
     flow = nil
     await refreshUnfinished()
   }
