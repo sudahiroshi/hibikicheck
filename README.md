@@ -78,7 +78,8 @@ xcrun swift-format lint --configuration .swift-format -r -s ios
   それも無ければ**同梱の既定値** `ios/ReverbMeter/Resources/default-config.json` を使う。
   （取得の実装は段階 8。いまは同梱の既定値だけを読む）
 - `CONFIG_URL` はビルド設定で渡す（Info.plist の `ConfigURL` 経由）。空なら取得しない。
-  置き場所は未定（todo.md 段階 0）。
+  **このリポジトリは公開なので、`CONFIG_URL` と送信先 URL はリポジトリに書かない。**
+  ビルド時に外から与える（仕組みは段階 8 で作る）。置き場所は未定（todo.md 段階 0）。
 - 設定 JSON の `params` は**変更したい項目だけ**を書けばよい。書かれていない項目は
   コード上の既定値（spec の初期値）のまま残る。
   - 信号処理のパラメータ：`ios/Packages/AcousticsCore/Sources/AcousticsCore/MeasurementParameters.swift`
