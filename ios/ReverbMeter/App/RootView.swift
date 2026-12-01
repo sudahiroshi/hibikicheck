@@ -39,6 +39,15 @@ struct RootView: View {
             .foregroundStyle(.secondary)
         }
 
+        if model.requiresUpdate {
+          Section {
+            Label("新しいバージョンがあります。更新してください。", systemImage: "arrow.up.circle")
+              .foregroundStyle(.orange)
+          } footer: {
+            Text("このまま測定もできますが、研究者が求める版より古いバージョンです。")
+          }
+        }
+
         if let unfinished = model.unfinished {
           Section {
             Button("続きから再開する") { model.resume() }
@@ -69,6 +78,10 @@ struct RootView: View {
           }
         } footer: {
           Text("2台で測るとき、音を鳴らす側の端末でこちらを選びます。")
+        }
+
+        Section {
+          NavigationLink("測定履歴") { HistoryScreen(model: model) }
         }
 
         if let config = model.config {
@@ -103,5 +116,5 @@ struct RootView: View {
 }
 
 #Preview {
-  RootView(configProvider: BundledConfigProvider())
+  RootView(configProvider: RemoteConfigProvider(url: nil))
 }

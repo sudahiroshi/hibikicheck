@@ -1,0 +1,13 @@
+// アプリ共通のビルド設定（spec 9.1）。
+//
+// 設定 JSON の取得先 `CONFIG_URL` は、このリポジトリが公開のため **ここには書かない**
+// （todo.md 段階 7 の決定）。手元で値を与える場合は Local.xcconfig.example を
+// Local.xcconfig にコピーして書く。Local.xcconfig は Git に入れない。
+//
+// `#include?` は対象が無くても失敗しない。Local.xcconfig が無ければ CONFIG_URL は
+// 空のままで、アプリは同梱の既定設定だけを使う。
+
+// 既定は空。空なら設定 JSON を取得しない（BuildEnvironment.configURL が nil を返す）。
+CONFIG_URL =
+
+#include? "Local.xcconfig"

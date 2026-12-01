@@ -379,3 +379,7 @@ server/apps-script/.clasp.json
 ### エディタの一時ファイル
 *.swp
 *.swo
+
+### Xcode のローカルなビルド設定
+# 設定 JSON の URL を含むため共有しない。Local.xcconfig.example をコピーして作る。
+ios/Config/Local.xcconfig

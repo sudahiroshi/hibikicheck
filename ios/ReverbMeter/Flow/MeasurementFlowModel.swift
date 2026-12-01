@@ -33,6 +33,12 @@ final class MeasurementFlowModel {
   private(set) var peerSession: PeerSession?
   /// 接続の失敗を伝える文面。
   private(set) var peerErrorMessage: String?
+  /// 参加コードの照合結果（spec 6.2）。照合できていなければ `nil`。
+  private(set) var codeVerification: CodeVerification?
+  /// `codeVerification` がどのコードに対する結果か。
+  private(set) var verifiedCode: String?
+  /// 参加コードを照合中か。
+  private(set) var isVerifyingCode = false
 
   /// 画面に出す文面。
   let texts: TextCatalog
@@ -40,6 +46,8 @@ final class MeasurementFlowModel {
   let parameters: ConfigParameters
 
   private let store: any SessionStore
+  /// 送信のまとめ役（spec 6.13）。送信しない場面（練習モード、テスト）では `nil`。
+  private let uploadCenter: UploadCenter?
   private let historyStore: any InputHistoryStoring
   private let deviceInfoProvider: any DeviceInfoProviding
   private let audioIOFactory: @Sendable () -> any AudioIO
@@ -56,6 +64,7 @@ final class MeasurementFlowModel {
     store: any SessionStore,
     historyStore: any InputHistoryStoring,
     deviceInfoProvider: any DeviceInfoProviding,
+    uploadCenter: UploadCenter? = nil,
     audioIOFactory: @escaping @Sendable () -> any AudioIO = { DeviceAudioIO() },
     idleTimer: any IdleTimerControlling = SystemIdleTimer(),
     analysisOptions: TakeAnalysisOptions = TakeAnalysisOptions(
@@ -69,6 +78,7 @@ final class MeasurementFlowModel {
     self.texts = texts
     self.parameters = parameters
     self.store = store
+    self.uploadCenter = uploadCenter
     self.historyStore = historyStore
     self.deviceInfoProvider = deviceInfoProvider
     self.audioIOFactory = audioIOFactory
@@ -122,6 +132,9 @@ final class MeasurementFlowModel {
     case .consent:
       facilityApproved && dataHandlingUnderstood
         && parameters.participationCode.isValidFormat(session.participationCode)
+        // サーバーが「登録されていない」と答えた場合は進ませない。
+        // 照合できなかった場合（オフライン）は形式だけで進む（spec 6.2）。
+        && !isCodeRejected
     case .facility:
       session.facility.isComplete
     case .room:
@@ -186,6 +199,11 @@ final class MeasurementFlowModel {
       await prepareMeasurementRunner()
     case .measurement:
       measurementRunner?.apply(to: &session)
+    case .results:
+      // 結果を確認したら保存して送信を始める（spec 6.13）。
+      // 先に保存しておかないと、キューが読む session.json が古いままになる。
+      await persist()
+      await startUpload()
     case .conditions:
       // 2台モードでは iPhone の準備チェックに項目が増える（spec 6.6）。
       // 戻ってきた場合に確認済みの印が消えないよう、既にある項目の状態は引き継ぐ。
@@ -201,6 +219,61 @@ final class MeasurementFlowModel {
     default:
       break
     }
+  }
+
+  /// 参加コードが「登録されていない」と分かっているか（spec 6.2）。
+  var isCodeRejected: Bool {
+    verifiedCode == session.participationCode.trimmed && codeVerification?.isValid == false
+  }
+
+  /// 照合できた施設名（spec 6.2）。確認の材料として画面に出す。
+  var verifiedFacilityName: String? {
+    guard verifiedCode == session.participationCode.trimmed else { return nil }
+    return codeVerification?.facilityName
+  }
+
+  /// 参加コードをサーバーで照合する（spec 6.2）。
+  ///
+  /// オフラインなどで照合できない場合は結果を残さず、形式チェックだけで先へ進む。
+  func verifyParticipationCode() async {
+    let code = session.participationCode.trimmed
+    guard parameters.participationCode.isValidFormat(code) else { return }
+    guard code != verifiedCode else { return }
+    isVerifyingCode = true
+    let result = await uploadCenter?.verifyCode(code)
+    isVerifyingCode = false
+    guard let result else { return }
+    codeVerification = result
+    verifiedCode = code
+    // 登録済みなら施設名を埋めておく（spec 6.3 の入力の手間を減らす）。
+    // 入力済みのものは上書きしない。利用者が直した名前を消さないため。
+    if result.isValid, let name = result.facilityName, !name.isEmpty,
+      session.facility.name.trimmed.isEmpty
+    {
+      session.facility.name = name
+    }
+  }
+
+  /// 送信の進み具合（spec 6.13）。まだ送信待ちに入っていなければ `nil`。
+  var uploadProgress: UploadProgress? { uploadCenter?.progress[session.sessionID] }
+
+  /// 送信待ちに入れる（spec 6.13）。
+  ///
+  /// 練習モードでは何もしない（spec 6.14）。
+  private func startUpload() async {
+    guard !session.practice, let uploadCenter else { return }
+    await uploadCenter.enqueue(session, fileNames: audioFileNames())
+  }
+
+  /// 送るファイル（音声のみ。`session.json` は `uploadSession` で送る）。
+  private func audioFileNames() -> [String] {
+    guard let directory = try? store.directory(for: session.sessionID),
+      let contents = try? FileManager.default.contentsOfDirectory(
+        at: directory, includingPropertiesForKeys: nil)
+    else { return [] }
+    return contents.map(\.lastPathComponent)
+      .filter { $0.lowercased().hasSuffix(".wav") }
+      .sorted()
   }
 
   /// セッションと進行状態を保存する（spec 8.2）。

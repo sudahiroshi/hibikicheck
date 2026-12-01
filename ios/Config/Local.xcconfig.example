@@ -1,0 +1,10 @@
+// このファイルを Local.xcconfig にコピーして使う（Local.xcconfig は Git に入れない）。
+//
+// 設定 JSON（spec 9.1）の URL を書く。URL に // が含まれるため、xcconfig では
+// そのままだとコメント扱いになる。下のように変数経由で書くこと。
+//
+//   SLASH = /
+//   CONFIG_URL = https:$(SLASH)$(SLASH)example.org/hibikicheck/config.json
+
+SLASH = /
+CONFIG_URL =

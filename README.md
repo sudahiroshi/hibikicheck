@@ -76,14 +76,45 @@ xcrun swift-format lint --configuration .swift-format -r -s ios
 
 - アプリは起動時に `CONFIG_URL` から設定 JSON を取得する。取得できない場合は前回取得分、
   それも無ければ**同梱の既定値** `ios/ReverbMeter/Resources/default-config.json` を使う。
-  （取得の実装は段階 8。いまは同梱の既定値だけを読む）
+  取得に失敗してもアプリは止まらない（通信の無い現場でも測定を始められるようにするため）。
 - `CONFIG_URL` はビルド設定で渡す（Info.plist の `ConfigURL` 経由）。空なら取得しない。
   **このリポジトリは公開なので、`CONFIG_URL` と送信先 URL はリポジトリに書かない。**
-  ビルド時に外から与える（仕組みは段階 8 で作る）。置き場所は未定（todo.md 段階 0）。
+  置き場所は未定（todo.md 段階 0）。
 - 設定 JSON の `params` は**変更したい項目だけ**を書けばよい。書かれていない項目は
   コード上の既定値（spec の初期値）のまま残る。
   - 信号処理のパラメータ：`ios/Packages/AcousticsCore/Sources/AcousticsCore/MeasurementParameters.swift`
   - 測定の進め方のパラメータ：`ios/ReverbMeter/Config/ConfigParameters.swift`
+- `min_app_version` より古い場合は開始画面で更新を促す。測定も送信もできる（todo.md 段階 8）。
+
+### 手元で `CONFIG_URL` を与える
+
+`ios/Config/Base.xcconfig` が `Local.xcconfig` を任意で読み込む（`#include?`）。
+見本をコピーして URL を書く。`Local.xcconfig` は `.gitignore` 済み。
+
+```sh
+cp ios/Config/Local.xcconfig.example ios/Config/Local.xcconfig
+```
+
+xcconfig では `//` がコメントの開始になるため、URL は変数経由で書く。
+
+```
+SLASH = /
+CONFIG_URL = https:$(SLASH)$(SLASH)example.org/hibikicheck/config.json
+```
+
+`Local.xcconfig` が無くてもビルドは通る（`CONFIG_URL` が空になり、同梱の既定値だけを使う）。
+CI などでは `xcodebuild CONFIG_URL=...` のように引数でも渡せる。
+
+## 送信（spec 9.2）
+
+測定が終わると、セッション単位のキューがバックグラウンド転送で送る。
+
+- 送信順は **WAV を 1 つずつ → 最後に `session.json`**
+- 途中経過は `Sessions/{session_id}/upload.json` に残す。アプリが終了しても続きから送れる
+- ファイルごとの `upload_id` は一度決めたら変えない。再送はサーバーが `duplicate` を返す
+- 失敗は指数バックオフで再試行（初回 30 s、上限 1 時間）
+- 参加コードが無効だった場合だけは自動の再試行を止め、画面で知らせる
+- 送信が完了してから `audio_retention_days`（初期値 7）日で、端末の音声を消す（spec 8.1）
 
 ## 受信サーバー・検証プログラム
 

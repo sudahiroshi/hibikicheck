@@ -21,8 +21,27 @@ protocol SessionStore: Sendable {
   /// セッションを破棄する（練習モード、再開しない選択）。
   func discard(sessionID: UUID) async throws
 
-  /// 送信済みのセッションの音声ファイルを消す（spec 8.1）。概要は残す。
-  func deleteAudioFiles(uploadedBefore date: Date) async throws
+  /// 保存してある `session.json` の中身。`uploadSession` に載せる（spec 9.3）。
+  func sessionData(for sessionID: UUID) throws -> Data
+
+  /// 送信の計画と途中経過を読む（spec 9.2）。まだ作っていなければ `nil`。
+  func uploadRecord(for sessionID: UUID) async throws -> UploadRecord?
+
+  /// 送信の計画と途中経過を保存する。
+  func saveUploadRecord(_ record: UploadRecord, for sessionID: UUID) async throws
+
+  /// 送信が終わっていないセッション（spec 9.2）。
+  ///
+  /// 送信の計画（`uploadRecord`）があり、まだ完了していないもの。計画は測定を終えて
+  /// から作るので、測定の途中のセッションは含まれない。
+  func pendingUploads() async throws -> [Session]
+
+  /// 送信が完了してから一定期間が過ぎたセッションの音声ファイルを消す（spec 8.1）。
+  ///
+  /// 概要（`session.json`）は削除依頼と履歴のために残す。
+  ///
+  /// - Parameter date: この時刻より前に送信が完了したものが対象。
+  func deleteAudioFiles(completedBefore date: Date) async throws
 }
 
 /// 画面の進行状態（spec 8.2）。

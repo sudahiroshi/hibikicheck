@@ -36,6 +36,10 @@ struct CodeVerification: Equatable, Sendable {
 struct FileUploadRequest: Equatable, Sendable {
   var code: String
   var sessionID: UUID
+  /// 部屋の識別子。保存先フォルダを決めるために載せる（spec 9.3）。
+  var roomID: UUID
+  /// 部屋の名前。同上。
+  var roomName: String
   var uploadID: UUID
   var fileName: String
   /// 送信するファイルの場所。本文には Base64 で載せる。

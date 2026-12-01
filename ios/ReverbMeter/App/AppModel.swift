@@ -18,8 +18,15 @@ final class AppModel {
   private(set) var player: PlayerModel?
   /// 読み込みや保存の失敗。
   private(set) var errorMessage: String?
+  /// 送信のまとめ役（spec 6.13）。設定を読んでから作る。
+  private(set) var uploadCenter: UploadCenter?
+  /// アプリが `min_app_version` より古いか（spec 9.1）。
+  private(set) var requiresUpdate = false
+  /// 測定履歴に出す概要（spec 6.14）。
+  private(set) var summaries: [SessionSummary] = []
 
   private let configProvider: any ConfigProvider
+  private let makeUploadCenter: @MainActor (_ apiURL: URL?) -> UploadCenter
   private let store: any SessionStore
   private let historyStore: any InputHistoryStoring
   private let deviceInfoProvider: any DeviceInfoProviding
@@ -29,9 +36,12 @@ final class AppModel {
     configProvider: any ConfigProvider,
     store: any SessionStore = FileSessionStore(),
     historyStore: any InputHistoryStoring = FileInputHistoryStore(),
-    deviceInfoProvider: any DeviceInfoProviding = SystemDeviceInfoProvider()
+    deviceInfoProvider: any DeviceInfoProviding = SystemDeviceInfoProvider(),
+    makeUploadCenter: (@MainActor (_ apiURL: URL?) -> UploadCenter)? = nil
   ) {
     self.configProvider = configProvider
+    self.makeUploadCenter =
+      makeUploadCenter ?? { apiURL in UploadCenter.make(store: store, apiURL: apiURL) }
     self.store = store
     self.historyStore = historyStore
     self.deviceInfoProvider = deviceInfoProvider
@@ -41,6 +51,26 @@ final class AppModel {
   func load() async {
     config = await configProvider.refresh()
     await refreshUnfinished()
+    await prepareUpload()
+  }
+
+  /// 送信を始め、古い音声を片付ける（spec 8.1、9.2）。
+  ///
+  /// `api_url` は起動時の設定で固定する。測定の途中で送信先が変わると、
+  /// 同じセッションのファイルが別の場所へ散らばるため（spec 10.3 の保存先）。
+  /// 変更は次回の起動で反映される。
+  private func prepareUpload() async {
+    guard let config else { return }
+    requiresUpdate = config.requiresUpdate(appVersion: BuildEnvironment.appVersion)
+    let center = uploadCenter ?? makeUploadCenter(config.apiURL)
+    uploadCenter = center
+    await center.cleanUpAudio(retentionDays: config.params.audioRetentionDays)
+    await center.start()
+  }
+
+  /// 測定履歴を読み直す（spec 6.14）。
+  func refreshSummaries() async {
+    summaries = (try? await store.summaries()) ?? []
   }
 
   /// 未完了のセッションを取り直す。
@@ -134,6 +164,7 @@ final class AppModel {
       store: store,
       historyStore: historyStore,
       deviceInfoProvider: deviceInfoProvider,
+      uploadCenter: uploadCenter,
       step: step)
   }
 }
