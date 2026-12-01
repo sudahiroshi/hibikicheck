@@ -19,6 +19,15 @@ function load_bundle(path::AbstractString)
         error("検証データが見つかりません: $path")
     end
 
+    # アプリの ZIP は中身をディレクトリ 1 段で包む（NSFileCoordinator の
+    # .forUploading がディレクトリごと固めるため）。直下に無ければ 1 段降りる。
+    if !isfile(joinpath(directory, "analysis.json"))
+        subdirectories = filter(e -> isdir(joinpath(directory, e)), readdir(directory))
+        if length(subdirectories) == 1
+            directory = joinpath(directory, only(subdirectories))
+        end
+    end
+
     report_path = joinpath(directory, "analysis.json")
     isfile(report_path) || error("analysis.json がありません: $directory")
     report = JSON.parsefile(report_path)

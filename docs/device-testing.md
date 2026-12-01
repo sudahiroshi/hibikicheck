@@ -38,6 +38,29 @@
 - スキーム **`ReverbMeter-Dev`** を選ぶ（`DEV_TOOLS` が有効で開発者メニューが出る）。
 - 実機を選んで実行する。初回はマイクの使用許可を求められるので許可する。
 
+コマンドラインから入れる場合は、**端末の登録を許すフラグが要る**。
+
+```sh
+xcodebuild -project ios/ReverbMeter.xcodeproj -scheme ReverbMeter-Dev \
+  -destination "id=<端末の UDID>" -derivedDataPath build/dd-device \
+  DEVELOPMENT_TEAM=<チーム ID> \
+  -allowProvisioningUpdates -allowProvisioningDeviceRegistration build
+```
+
+`-allowProvisioningDeviceRegistration` が無いと
+「Device ... isn't registered in your developer account」で止まる。
+UDID は `xcrun devicectl list devices` で調べる。転送は
+`xcrun devicectl device install app --device <UDID> <ReverbMeter.app のパス>`。
+
+**つまずきやすい点**
+
+- 端末の **Developer Mode** が無効だと、端末が `unavailable` のままになる。
+  設定 → プライバシーとセキュリティ → デベロッパモード → オン → 再起動。
+- Apple のライセンス契約（PLA）が更新されていると、証明書も profile も作れない。
+  `PLA Update available` と出たら <https://developer.apple.com/account> で同意する。
+- Debug 構成では実体が `ReverbMeter.debug.dylib` に入る。`strings` で型名を探すときは
+  `.app/ReverbMeter` ではなくこの dylib を見る。
+
 ### 1. 単発測定（完了条件 1）
 
 1. アプリを起動 → **開発者メニュー** → **単発測定**。
