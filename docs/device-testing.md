@@ -375,7 +375,7 @@ Julia と突き合わせられる。
 { "config_version": "device-test.1", "api_url": "<ウェブアプリの URL>" }
 ```
 
-その URL を `CONFIG_URL` としてビルドに渡す。
+その URL を `ios/Config/Local.xcconfig` に書く（渡し方はこれだけ。環境変数は効かない）。
 
 ```sh
 cp ios/Config/Local.xcconfig.example ios/Config/Local.xcconfig

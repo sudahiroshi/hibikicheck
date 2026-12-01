@@ -86,7 +86,10 @@ xcrun swift-format lint --configuration .swift-format -r -s ios
   - 測定の進め方のパラメータ：`ios/ReverbMeter/Config/ConfigParameters.swift`
 - `min_app_version` より古い場合は開始画面で更新を促す。測定も送信もできる（todo.md 段階 8）。
 
-### 手元で `CONFIG_URL` を与える
+### `CONFIG_URL` の与え方
+
+**`ios/Config/Local.xcconfig` に書く。これが唯一の方法。**
+Xcode からのビルドでもコマンドラインからのビルドでも同じように効く。
 
 `ios/Config/Base.xcconfig` が `Local.xcconfig` を任意で読み込む（`#include?`）。
 見本をコピーして URL を書く。`Local.xcconfig` は `.gitignore` 済み。
@@ -103,7 +106,11 @@ CONFIG_URL = https:$(SLASH)$(SLASH)example.org/hibikicheck/config.json
 ```
 
 `Local.xcconfig` が無くてもビルドは通る（`CONFIG_URL` が空になり、同梱の既定値だけを使う）。
-CI などでは `xcodebuild CONFIG_URL=...` のように引数でも渡せる。
+**配布用のビルドでは書き忘れると送信先が空になるので、ビルド後に開始画面の「設定」で
+「送信先」が入っていることを確かめること。**
+
+環境変数（`export CONFIG_URL=...`）は効かない。Xcode のビルド設定とシェルの環境変数は
+別の仕組みで、Xcode.app はシェルの環境を引き継がないため。
 
 ## 送信（spec 9.2）
 
