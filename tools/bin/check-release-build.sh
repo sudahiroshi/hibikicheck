@@ -22,8 +22,13 @@ FORBIDDEN=(
   SingleMeasurementViewModel
   FileInputView
   TakeResultView
-  VerificationArchive
+  VerificationBundleBuilder
 )
+
+# VerificationArchive は case を持たない enum（名前空間）なので Swift が型メタデータを
+# 出さず、strings では DEV_TOOLS 有効時でも検出できない。常に「含まれていません」と
+# 表示されて検査の意味が無いため、代わりに同じ経路でしか使われない
+# VerificationBundleBuilder（struct）を見る。
 
 echo "Release 構成でビルドします（署名なし）…"
 xcodebuild -project "$PROJECT" -scheme ReverbMeter -configuration Release \

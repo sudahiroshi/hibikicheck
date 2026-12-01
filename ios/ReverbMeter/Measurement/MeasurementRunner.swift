@@ -62,10 +62,12 @@ final class MeasurementRunner {
   private(set) var recorderVolume: Float = 1.0
   /// 端末の情報（spec 7.3）。
   private(set) var deviceInfo: AudioDeviceInfo?
-  /// 検証データの書き出し先（`DEV_TOOLS` 有効時、spec 15.2）。
-  private(set) var exportedArchive: URL?
-  /// 検証データの書き出しに失敗した場合の文面。
-  private(set) var exportError: String?
+  #if DEV_TOOLS
+    /// 検証データの書き出し先（`DEV_TOOLS` 有効時、spec 15.2）。
+    private(set) var exportedArchive: URL?
+    /// 検証データの書き出しに失敗した場合の文面。
+    private(set) var exportError: String?
+  #endif
 
   private let audioIO: any AudioIO
   /// 自分の端末の音声入出力。2台モードでは `audioIO` が再生を相手に任せるので、
@@ -190,8 +192,10 @@ final class MeasurementRunner {
   func startTake() {
     guard let target = currentTarget else { return }
     userReportedNoise = nil
-    exportedArchive = nil
-    exportError = nil
+    #if DEV_TOOLS
+      exportedArchive = nil
+      exportError = nil
+    #endif
     run(stage: .countdown(remainingSeconds: config.countdownSeconds)) { [self] in
       if deviceInfo == nil { deviceInfo = try await audioIO.prepare() }
 
@@ -299,29 +303,31 @@ final class MeasurementRunner {
       t20Mid: result.midFrequencyT20)
   }
 
-  /// 検証データを ZIP にして書き出す（`DEV_TOOLS` 有効時、spec 15.2、15.3）。
-  func exportVerificationData() {
-    exportError = nil
-    guard let take = lastTake, take.analysis.verification != nil else {
-      exportError = "検証データがありません。"
-      return
+  #if DEV_TOOLS
+    /// 検証データを ZIP にして書き出す（`DEV_TOOLS` 有効時、spec 15.2、15.3）。
+    func exportVerificationData() {
+      exportError = nil
+      guard let take = lastTake, take.analysis.verification != nil else {
+        exportError = "検証データがありません。"
+        return
+      }
+      do {
+        let report = AnalysisReport(
+          takeAnalysis: take.analysis, recordingSampleCount: take.recording.samples.count,
+          parameters: parameters,
+          versions: AnalysisReport.Versions(
+            app: BuildEnvironment.appVersion, config: configVersion))
+        let bundle = try VerificationBundleBuilder.build(
+          takeAnalysis: take.analysis, excitation: take.excitation,
+          recording: take.recording.samples, report: report)
+        let name = "verification-\(lastRecord?.position ?? "take")-t\(lastRecord?.takeNumber ?? 1)"
+        exportedArchive = try VerificationArchive.makeZip(
+          bundle: bundle, named: name, in: FileManager.default.temporaryDirectory)
+      } catch {
+        exportError = UserFacingMessages.message(forUnknown: error, while: "検証データの書き出し")
+      }
     }
-    do {
-      let report = AnalysisReport(
-        takeAnalysis: take.analysis, recordingSampleCount: take.recording.samples.count,
-        parameters: parameters,
-        versions: AnalysisReport.Versions(
-          app: BuildEnvironment.appVersion, config: configVersion))
-      let bundle = try VerificationBundleBuilder.build(
-        takeAnalysis: take.analysis, excitation: take.excitation,
-        recording: take.recording.samples, report: report)
-      let name = "verification-\(lastRecord?.position ?? "take")-t\(lastRecord?.takeNumber ?? 1)"
-      exportedArchive = try VerificationArchive.makeZip(
-        bundle: bundle, named: name, in: FileManager.default.temporaryDirectory)
-    } catch {
-      exportError = UserFacingMessages.message(forUnknown: error, while: "検証データの書き出し")
-    }
-  }
+  #endif
 
   // MARK: - 実行の共通処理
 
