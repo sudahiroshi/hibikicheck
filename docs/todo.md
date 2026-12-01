@@ -14,8 +14,10 @@
 - [ ] ソースコードの置き場所（GitHub など）とアクセス権を決める →
 - [ ] 組織の Workspace で、データ保存用の共有ドライブを作る
 - [ ] Apps Script と台帳スプレッドシートを所有するアカウントを決める →
-- [ ] 設定 JSON（`CONFIG_URL`）を置く場所を決める（URL が変わらない場所。例：組織のウェブサイト、GitHub Pages など）→
-      URL は公開してよい（段階 7 の決定）。手間の少なさから GitHub Pages が候補。
+- [x] 設定 JSON（`CONFIG_URL`）を置く場所を決める →
+      **GitHub Pages**（このリポジトリの `docs/config.json`）。
+      <https://sudahiroshi.github.io/hibikicheck/config.json>
+      送信先を変えるときはこのファイルを直して push するだけでよい。
 
 ## 段階 1：信号処理の中核
 - [ ] 合成データでのテスト結果を確認する（T20 の誤差、直接音の除去の効果）

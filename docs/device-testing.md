@@ -367,32 +367,28 @@ Julia と突き合わせられる。
 | 有効な参加コード | 台帳の参加コードシートに `active = TRUE` で登録したもの |
 | 設定 JSON を置ける場所 | 未定なら手元のファイルを一時的にどこかへ置く（todo.md 段階 0） |
 
-### 1. 送信先を渡す
+### 1. 送信先の確認
 
-設定 JSON を用意する。`api_url` だけ書けばよい（他は同梱の既定値が使われる）。
+送信先はリポジトリの `docs/config.json`（GitHub Pages で公開）から取る。
+`ios/Config/Base.xcconfig` に `CONFIG_URL` が書いてあるので、**そのままビルドすれば繋がる**。
 
-```json
-{ "config_version": "device-test.1", "api_url": "<ウェブアプリの URL>" }
-```
+<https://sudahiroshi.github.io/hibikicheck/config.json>
 
-その URL を `ios/Config/Local.xcconfig` に書く（渡し方はこれだけ。環境変数は効かない）。
+**確認すること**
+
+- [ ] 開始画面の「設定」に、`docs/config.json` の `config_version` と同じ値が出る
+- [ ] 同じく「送信先」にウェブアプリの URL が出る
+- [ ] 機内モードで起動し直しても「送信先」が消えない（前回取得分を使う、spec 9.1）
+
+別の設定で試す場合は `Local.xcconfig` で上書きする。
 
 ```sh
 cp ios/Config/Local.xcconfig.example ios/Config/Local.xcconfig
 ```
 
-`Local.xcconfig` に書く（`//` はコメントになるので変数経由で書く）。
-
 ```
-SLASH = /
-CONFIG_URL = https:$(SLASH)$(SLASH)example.org/hibikicheck/config.json
+CONFIG_URL = https:$(SLASH)$(SLASH)example.org$(SLASH)hibikicheck$(SLASH)config.json
 ```
-
-**確認すること**
-
-- [ ] 開始画面の「設定」に、設定のバージョンが `device-test.1` と出る
-- [ ] 同じく「送信先」にウェブアプリの URL が出る
-- [ ] `Local.xcconfig` を消してビルドし直すと「送信先」が「未設定」になる（ビルドは通る）
 
 ### 2. 参加コードの照合（spec 6.2）
 
@@ -461,7 +457,9 @@ CONFIG_URL = https:$(SLASH)$(SLASH)example.org/hibikicheck/config.json
 
 ### 7. 音声の自動削除（spec 8.1）
 
-7 日待つ代わりに、設定 JSON で日数を 0 にして確かめる。
+7 日待つ代わりに、日数を 0 にした設定 JSON を用意して確かめる。
+公開中の `docs/config.json` を書き換えると全端末に効いてしまうので、
+**試験用の設定を別に置き、`Local.xcconfig` で上書きする**。
 
 ```json
 { "config_version": "device-test.2", "api_url": "<URL>", "params": { "audio_retention_days": 0 } }

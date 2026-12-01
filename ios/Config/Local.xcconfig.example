@@ -1,10 +1,9 @@
 // このファイルを Local.xcconfig にコピーして使う（Local.xcconfig は Git に入れない）。
 //
-// 設定 JSON（spec 9.1）の URL を書く。URL に // が含まれるため、xcconfig では
-// そのままだとコメント扱いになる。下のように変数経由で書くこと。
+// Base.xcconfig の CONFIG_URL を手元だけ差し替えたいときに使う。
+// 試験用の設定 JSON を指したり、空にして取得を止めたりできる。
 //
-//   SLASH = /
-//   CONFIG_URL = https:$(SLASH)$(SLASH)example.org/hibikicheck/config.json
+// xcconfig では `//` がコメントの開始になるため、URL は $(SLASH) 経由で書く。
+// SLASH は Base.xcconfig で定義済み。
 
-SLASH = /
-CONFIG_URL =
+CONFIG_URL = https:$(SLASH)$(SLASH)example.org$(SLASH)hibikicheck$(SLASH)config.json

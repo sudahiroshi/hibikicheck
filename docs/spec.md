@@ -491,7 +491,8 @@ x_inv(t') = x(T − t') · exp(−t'/L),  0 ≤ t' < T
 
 ### 9.1 共通
 - HTTPS のみ（ATS の例外は設定しない）。
-- 送信先 URL はアプリに固定しない。起動時に `CONFIG_URL`（ビルド設定。ホスト先は未決）から設定 JSON を取得する。取得できない場合は前回取得分、それもなければアプリ同梱の既定値を使う。
+- 送信先 URL はアプリに固定しない。起動時に `CONFIG_URL`（ビルド設定）から設定 JSON を取得する。取得できない場合は前回取得分、それもなければアプリ同梱の既定値を使う。
+- `CONFIG_URL` と `api_url` は公開してよいものとして扱い、無関係な接続は参加コードで弾く（7.1節、10.3節）。ホスト先は GitHub Pages（リポジトリの `docs/config.json`）。
 - 設定 JSON の例：
 ```json
 { "config_version": "2026-11-28.1", "api_url": "https://script.google.com/macros/s/.../exec",

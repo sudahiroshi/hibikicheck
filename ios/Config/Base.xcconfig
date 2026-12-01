@@ -1,13 +1,13 @@
 // アプリ共通のビルド設定（spec 9.1）。
 //
-// 設定 JSON の取得先 `CONFIG_URL` は、このリポジトリが公開のため **ここには書かない**
-// （todo.md 段階 7 の決定）。手元で値を与える場合は Local.xcconfig.example を
-// Local.xcconfig にコピーして書く。Local.xcconfig は Git に入れない。
+// 設定 JSON の取得先。URL は公開してよいものとして扱う（todo.md 段階 7 の決定）。
+// 無関係な接続は参加コードで弾く。
 //
-// `#include?` は対象が無くても失敗しない。Local.xcconfig が無ければ CONFIG_URL は
-// 空のままで、アプリは同梱の既定設定だけを使う。
+// xcconfig では `//` がコメントの開始になるため、URL は $(SLASH) 経由で書く。
+SLASH = /
+CONFIG_URL = https:$(SLASH)$(SLASH)sudahiroshi.github.io$(SLASH)hibikicheck$(SLASH)config.json
 
-// 既定は空。空なら設定 JSON を取得しない（BuildEnvironment.configURL が nil を返す）。
-CONFIG_URL =
-
+// 別の設定で試すときは Local.xcconfig.example をコピーして Local.xcconfig を作り、
+// CONFIG_URL を書き換える。Local.xcconfig は Git に入れない。
+// `#include?` は対象が無くても失敗しないので、無ければ上の既定値が使われる。
 #include? "Local.xcconfig"
