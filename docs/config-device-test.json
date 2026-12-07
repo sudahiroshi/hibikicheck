@@ -1,0 +1,10 @@
+{
+  "config_version": "device-test.1",
+  "api_url": "https://script.google.com/macros/s/AKfycbzEvqI4LBkqQN09iAjmJQajH9k_HByZC-NVqbIOXm0nAKNo8z3lJPHABFKZcYUwySjV/exec",
+  "min_app_version": "0.1.0",
+  "privacy_policy_url": "",
+  "contact": "",
+  "params": {
+    "audio_retention_days": 0
+  }
+}

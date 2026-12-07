@@ -400,6 +400,16 @@ Julia と突き合わせられる。
 
 実機から受信サーバーへ実際に送る（`plan.md` 段階 8 の完了条件）。
 
+受信サーバーが生きているかを Mac から確かめるときは、**`-X POST` を付けないこと**。
+Apps Script は 302 でリダイレクトするが、`-X` はリダイレクト先にも POST を強制するため
+405 で失敗する。`--data-binary` だけにすれば curl が GET に切り替えて正しく読める。
+
+```sh
+curl -sS -L "$(node -e 'console.log(JSON.parse(require("fs").readFileSync("docs/config.json","utf8")).api_url)')" \
+  -H 'Content-Type: application/json' --data-binary '{"action":"verifyCode","code":"ZZZZZZ"}'
+# => {"status":"ok","valid":false}
+```
+
 ### 0. 準備
 
 | 必要なもの | 備考 |
@@ -499,13 +509,25 @@ CONFIG_URL = https:$(SLASH)$(SLASH)example.org$(SLASH)hibikicheck$(SLASH)config.
 
 ### 7. 音声の自動削除（spec 8.1）
 
-7 日待つ代わりに、日数を 0 にした設定 JSON を用意して確かめる。
-公開中の `docs/config.json` を書き換えると全端末に効いてしまうので、
-**試験用の設定を別に置き、`Local.xcconfig` で上書きする**。
+7 日待つ代わりに、日数を 0 にした設定 JSON を使う。公開中の `docs/config.json` を
+書き換えると全端末に効いてしまうので、**試験用の `docs/config-device-test.json` を使い、
+`Local.xcconfig` で送信先を切り替える**（この設定は `audio_retention_days` が 0 で、
+ほかは本番と同じ）。
 
-```json
-{ "config_version": "device-test.2", "api_url": "<URL>", "params": { "audio_retention_days": 0 } }
+<https://sudahiroshi.github.io/hibikicheck/config-device-test.json>
+
+```sh
+cp ios/Config/Local.xcconfig.example ios/Config/Local.xcconfig
 ```
+
+`Local.xcconfig` に次の行を足してビルドし直す（`$(SLASH)` は xcconfig で `//` が
+コメントになるのを避けるため）。
+
+```
+CONFIG_URL = https:$(SLASH)$(SLASH)sudahiroshi.github.io$(SLASH)hibikicheck$(SLASH)config-device-test.json
+```
+
+確認が終わったらこの行を消して、ビルドし直す。
 
 1. 送信が完了したセッションがある状態で、この設定にしてアプリを起動し直す。
 
