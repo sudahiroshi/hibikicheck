@@ -90,6 +90,25 @@ struct VerificationTests {
     #expect(comparison.waveformDifferenceDb.isFinite)
   }
 
+  @Test("減衰レンジが足りない帯域は方法比較の対象から外れる（spec 15.5）")
+  func methodComparisonSkipsNoisyBands() throws {
+    var parameters = parameters()
+    // どの帯域も満たせない値にして、対象から全部外れることを見る。
+    parameters.qualityCheck.decayRangeDb = 500
+    let excitation = try ExcitationSignal(parameters: parameters.signal)
+    var room = SyntheticRoom(
+      reverberationTimes: [250: 0.70, 1000: 0.55, 4000: 0.35], durationS: 2.0)
+    room.content = .tone
+    let recording = try room.recording(of: excitation.sequence(), noiseLevelDbfs: -80)
+    let analysis = try TakeAnalyzer.analyze(
+      recording: recording, excitation: excitation, mode: .dual, mounting: .tripod,
+      parameters: parameters, options: TakeAnalysisOptions(retainsVerificationData: true))
+
+    let comparison = try #require(analysis.verification?.methodComparison)
+    #expect(comparison.differencePct.isEmpty)
+    #expect(!comparison.exceedsTolerance)
+  }
+
   @Test("波形の差のエネルギー比の計算")
   func waveformDifference() {
     let reference: [Float] = [1, 0, -1, 0]

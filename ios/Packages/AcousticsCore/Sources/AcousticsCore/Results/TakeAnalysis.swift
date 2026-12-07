@@ -155,7 +155,8 @@ public enum TakeAnalyzer {
           // spec 15.5 は「時刻ゼロ以降の波形の差」なので、ピークより前は含めない。
           referenceResponse: Array(set.average[set.peakOffset...]),
           otherResponse: Array(spectralSet.average[spectralSet.peakOffset...]),
-          tolerancePct: parameters.analysis.methodComparisonTolerancePct))
+          tolerancePct: parameters.analysis.methodComparisonTolerancePct,
+          minimumDecayRangeDb: parameters.qualityCheck.decayRangeDb))
     }
 
     return TakeAnalysis(
