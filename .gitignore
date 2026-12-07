@@ -380,6 +380,11 @@ server/apps-script/.clasp.json
 *.swp
 *.swo
 
+### 検証作業の出力
+# 合成データ・独立検証のレポートの置き場所（docs/device-testing.md、tools/README.md）。
+# 大きな WAV を含むのでコミットしない。
+work/
+
 ### Xcode のローカルなビルド設定
 # 設定 JSON の URL を含むため共有しない。Local.xcconfig.example をコピーして作る。
 ios/Config/Local.xcconfig
