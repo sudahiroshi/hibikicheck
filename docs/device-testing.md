@@ -426,10 +426,13 @@ curl -sS -L "$(node -e 'console.log(JSON.parse(require("fs").readFileSync("docs/
 
 <https://sudahiroshi.github.io/hibikicheck/config.json>
 
+設定の中身は、**開始画面 → メニュー → アプリ情報**の「設定」の節で見る。
+メニューの節は設定を読み込めるまで出ない（それまでは回転するインジケータだけ）。
+
 **確認すること**
 
-- [ ] 開始画面の「設定」に、`docs/config.json` の `config_version` と同じ値が出る
-- [ ] 同じく「送信先」にウェブアプリの URL が出る
+- [ ] アプリ情報の「設定のバージョン」に、`docs/config.json` の `config_version` と同じ値が出る
+- [ ] 同じく「送信先」にウェブアプリの URL が出る（取得できていないときは「未設定」）
 - [ ] 機内モードで起動し直しても「送信先」が消えない（前回取得分を使う、spec 9.1）
 
 別の設定で試す場合は `Local.xcconfig` で上書きする。
